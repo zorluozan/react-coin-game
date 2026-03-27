@@ -41,6 +41,51 @@ canvas {
   font-weight: 700;
 }
 
+.debug-panel {
+  min-width: 280px;
+  background: rgba(8, 12, 22, 0.78);
+  color: #eef2ff;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+}
+
+.debug-panel__header h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.debug-panel__stats {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.debug-panel__stats p {
+  margin: 0;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 14px;
+}
+
+.debug-panel__toggles {
+  display: grid;
+  gap: 8px;
+}
+
+.debug-panel__toggles label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.debug-panel__toggles input {
+  accent-color: #60a5fa;
+}
+
 .hud-panel button,
 .win-panel button {
   border: none;

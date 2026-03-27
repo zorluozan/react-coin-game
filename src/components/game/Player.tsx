@@ -2,10 +2,12 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import type { Mesh } from "three";
 import { Vector3 } from "three";
-import { MAP_LIMIT, PLAYER_SIZE } from "../../config/gameConfig";
+import { MAP_LIMIT } from "../../config/mapConfig";
+import { PLAYER_SIZE } from "../../config/playerConfig";
 import { obstacles } from "../../data/obstacles";
 import { useKeyboard } from "../../hooks/useKeyboard";
 import { useGameStore } from "../../store/useGameStore";
+import { GameStatus } from "../../types/game";
 import { isCollidingWithAnyObstacle } from "../../utils/collision";
 
 type PlayerProps = {
@@ -16,7 +18,7 @@ export default function Player({ playerPosition }: PlayerProps) {
   const meshRef = useRef<Mesh>(null);
   const keys = useKeyboard();
 
-  const isGameWon = useGameStore((state) => state.isGameWon);
+  const gameStatus = useGameStore((state) => state.gameStatus);
   const playerSpawn = useGameStore((state) => state.playerSpawn);
 
   const speed = 5;
@@ -31,7 +33,7 @@ export default function Player({ playerPosition }: PlayerProps) {
   useFrame((_, delta) => {
     if (!meshRef.current) return;
 
-    if (isGameWon) {
+    if (gameStatus === GameStatus.Won) {
       playerPosition.copy(meshRef.current.position);
       return;
     }

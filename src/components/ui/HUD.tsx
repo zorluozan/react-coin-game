@@ -1,9 +1,16 @@
+import type { Vector3 } from "three";
+import { GameStatus } from "../../types/game";
 import { useGameStore } from "../../store/useGameStore";
+import DebugPanel from "./DebugPanel";
 
-export default function HUD() {
+type HUDProps = {
+  playerPosition: Vector3;
+};
+
+export default function HUD({ playerPosition }: HUDProps) {
   const score = useGameStore((state) => state.score);
   const totalCoins = useGameStore((state) => state.coins.length);
-  const isGameWon = useGameStore((state) => state.isGameWon);
+  const gameStatus = useGameStore((state) => state.gameStatus);
   const resetGame = useGameStore((state) => state.resetGame);
 
   return (
@@ -13,13 +20,15 @@ export default function HUD() {
           Skor: {score} / {totalCoins}
         </p>
 
-        <button onClick={resetGame}>Sıfırla</button>
+        <button onClick={resetGame}>Sifirla</button>
       </div>
 
-      {isGameWon && (
+      <DebugPanel playerPosition={playerPosition} />
+
+      {gameStatus === GameStatus.Won && (
         <div className="win-panel">
-          <h2>Kazandın 🎉</h2>
-          <p>Tüm coin’leri topladın.</p>
+          <h2>Kazandin</h2>
+          <p>Tum coinleri topladin.</p>
           <button onClick={resetGame}>Tekrar Oyna</button>
         </div>
       )}

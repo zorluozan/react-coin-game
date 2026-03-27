@@ -1,0 +1,12 @@
+import type { PlayerSpawn } from "../types/game";
+
+export const PLAYER_SIZE: [number, number, number] = [1, 1, 1];
+export const PLAYER_SPAWN: PlayerSpawn = [0, 0.5, 0];
+export const PLAYER_FALLBACK_SPAWNS: PlayerSpawn[] = [
+  [0, 0.5, -6],
+  [0, 0.5, 6],
+  [-6, 0.5, 0],
+  [6, 0.5, 0],
+  [-8, 0.5, -8],
+  [8, 0.5, 8],
+];

@@ -1,4 +1,4 @@
-import { MAP_LIMIT } from "../config/gameConfig";
+import { MAP_LIMIT } from "../config/mapConfig";
 import type { CoinPosition, Obstacle } from "../types/game";
 import { getBoxBounds, isCollidingWithAnyObstacle } from "./collision";
 

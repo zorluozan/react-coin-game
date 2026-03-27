@@ -1,11 +1,13 @@
-import { DEBUG_SHOW_OBSTACLE_WIREFRAME } from "../../config/gameConfig";
 import type { Obstacle as ObstacleType } from "../../types/game";
+import { useGameStore } from "../../store/useGameStore";
 
 type ObstacleProps = {
   obstacle: ObstacleType;
 };
 
 export default function Obstacle({ obstacle }: ObstacleProps) {
+  const showColliders = useGameStore((state) => state.showColliders);
+
   return (
     <group position={obstacle.position}>
       <mesh castShadow receiveShadow>
@@ -13,7 +15,7 @@ export default function Obstacle({ obstacle }: ObstacleProps) {
         <meshStandardMaterial color="#6b7280" />
       </mesh>
 
-      {DEBUG_SHOW_OBSTACLE_WIREFRAME && (
+      {showColliders && (
         <mesh>
           <boxGeometry args={obstacle.size} />
           <meshBasicMaterial wireframe color="white" />

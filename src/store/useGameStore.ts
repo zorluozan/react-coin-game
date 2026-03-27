@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import { COIN_COUNT, COIN_GENERATION_CONFIG, COIN_SIZE } from "../config/gameConfig";
+import { COIN_COUNT, COIN_GENERATION_CONFIG, COIN_SIZE } from "../config/coinConfig";
 import { obstacles } from "../data/obstacles";
-import type { CoinPosition, PlayerSpawn } from "../types/game";
+import { GameStatus, type CoinPosition, type PlayerSpawn } from "../types/game";
 import { generateRandomCoins } from "../utils/generateRandomCoins";
 import { getSafePlayerSpawn } from "../utils/playerSpawn";
 
@@ -9,11 +9,19 @@ type GameState = {
   score: number;
   collectedCoins: number[];
   coins: CoinPosition[];
-  isGameWon: boolean;
+  gameStatus: GameStatus;
   playerSpawn: PlayerSpawn;
   gameRound: number;
+  roundStartedAt: number;
+  roundFinishedAt: number | null;
+  showColliders: boolean;
+  showSpawnAreas: boolean;
+  showPlayerPosition: boolean;
   collectCoin: (coinId: number) => void;
   resetGame: () => void;
+  toggleColliders: () => void;
+  toggleSpawnAreas: () => void;
+  togglePlayerPosition: () => void;
 };
 
 function createInitialCoins() {
@@ -33,13 +41,18 @@ export const useGameStore = create<GameState>((set) => ({
   score: 0,
   collectedCoins: [],
   coins: createInitialCoins(),
-  isGameWon: false,
+  gameStatus: GameStatus.Playing,
   playerSpawn: createPlayerSpawn(),
   gameRound: 0,
+  roundStartedAt: Date.now(),
+  roundFinishedAt: null,
+  showColliders: false,
+  showSpawnAreas: false,
+  showPlayerPosition: false,
 
   collectCoin: (coinId) =>
     set((state) => {
-      if (state.collectedCoins.includes(coinId) || state.isGameWon) {
+      if (state.collectedCoins.includes(coinId) || state.gameStatus === GameStatus.Won) {
         return state;
       }
 
@@ -50,21 +63,29 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         score: nextScore,
         collectedCoins: nextCollectedCoins,
-        isGameWon: didWin,
+        gameStatus: didWin ? GameStatus.Won : GameStatus.Playing,
+        roundFinishedAt: didWin ? Date.now() : state.roundFinishedAt,
       };
     }),
 
   resetGame: () => {
     const nextCoins = createInitialCoins();
     const nextSpawn = createPlayerSpawn();
+    const now = Date.now();
 
     set((state) => ({
       score: 0,
       collectedCoins: [],
       coins: nextCoins,
-      isGameWon: false,
+      gameStatus: GameStatus.Playing,
       playerSpawn: nextSpawn,
       gameRound: state.gameRound + 1,
+      roundStartedAt: now,
+      roundFinishedAt: null,
     }));
   },
+
+  toggleColliders: () => set((state) => ({ showColliders: !state.showColliders })),
+  toggleSpawnAreas: () => set((state) => ({ showSpawnAreas: !state.showSpawnAreas })),
+  togglePlayerPosition: () => set((state) => ({ showPlayerPosition: !state.showPlayerPosition })),
 }));
