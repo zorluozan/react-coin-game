@@ -1,0 +1,16 @@
+export type CoinPosition = [number, number, number];
+
+export type KeyboardState = {
+  forward: boolean;
+  backward: boolean;
+  left: boolean;
+  right: boolean;
+};
+
+export type Obstacle = {
+  id: number;
+  position: [number, number, number];
+  size: [number, number, number];
+};
+
+export type PlayerSpawn = [number, number, number];
