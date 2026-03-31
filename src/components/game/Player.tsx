@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import type { Mesh } from "three";
+import type { Group, Mesh } from "three";
 import { Vector3 } from "three";
 import { MAP_LIMIT } from "../../config/mapConfig";
 import { PLAYER_SIZE } from "../../config/playerConfig";
@@ -15,7 +15,9 @@ type PlayerProps = {
 };
 
 export default function Player({ playerPosition }: PlayerProps) {
+  const groupRef = useRef<Group>(null);
   const meshRef = useRef<Mesh>(null);
+  const moveCycleRef = useRef(0);
   const keys = useKeyboard();
 
   const gameStatus = useGameStore((state) => state.gameStatus);
@@ -24,17 +26,19 @@ export default function Player({ playerPosition }: PlayerProps) {
   const speed = 5;
 
   useEffect(() => {
-    if (!meshRef.current) return;
+    if (!groupRef.current || !meshRef.current) return;
 
-    meshRef.current.position.set(playerSpawn[0], playerSpawn[1], playerSpawn[2]);
-    playerPosition.copy(meshRef.current.position);
+    groupRef.current.position.set(playerSpawn[0], playerSpawn[1], playerSpawn[2]);
+    meshRef.current.position.set(0, 0, 0);
+    meshRef.current.scale.set(1, 1, 1);
+    playerPosition.copy(groupRef.current.position);
   }, [playerSpawn, playerPosition]);
 
-  useFrame((_, delta) => {
-    if (!meshRef.current) return;
+  useFrame((state, delta) => {
+    if (!groupRef.current || !meshRef.current) return;
 
     if (gameStatus === GameStatus.Won) {
-      playerPosition.copy(meshRef.current.position);
+      playerPosition.copy(groupRef.current.position);
       return;
     }
 
@@ -52,11 +56,14 @@ export default function Player({ playerPosition }: PlayerProps) {
       const length = Math.sqrt(moveX * moveX + moveZ * moveZ);
       moveX /= length;
       moveZ /= length;
+      moveCycleRef.current += delta * 11;
+    } else {
+      moveCycleRef.current += delta * 2.8;
     }
 
-    const currentX = meshRef.current.position.x;
-    const currentY = meshRef.current.position.y;
-    const currentZ = meshRef.current.position.z;
+    const currentX = groupRef.current.position.x;
+    const currentY = groupRef.current.position.y;
+    const currentZ = groupRef.current.position.z;
 
     const nextX = Math.max(-MAP_LIMIT, Math.min(MAP_LIMIT, currentX + moveX * speed * delta));
     const nextZ = Math.max(-MAP_LIMIT, Math.min(MAP_LIMIT, currentZ + moveZ * speed * delta));
@@ -65,28 +72,50 @@ export default function Player({ playerPosition }: PlayerProps) {
     const collideX = isCollidingWithAnyObstacle(nextPositionX, PLAYER_SIZE, obstacles);
 
     if (!collideX) {
-      meshRef.current.position.x = nextX;
+      groupRef.current.position.x = nextX;
     }
 
-    const nextPositionZ: [number, number, number] = [meshRef.current.position.x, currentY, nextZ];
+    const nextPositionZ: [number, number, number] = [groupRef.current.position.x, currentY, nextZ];
     const collideZ = isCollidingWithAnyObstacle(nextPositionZ, PLAYER_SIZE, obstacles);
 
     if (!collideZ) {
-      meshRef.current.position.z = nextZ;
+      groupRef.current.position.z = nextZ;
     }
 
     if (isMoving) {
       const targetAngle = Math.atan2(moveX, moveZ);
-      meshRef.current.rotation.y += (targetAngle - meshRef.current.rotation.y) * 0.15;
+      groupRef.current.rotation.y += (targetAngle - groupRef.current.rotation.y) * 0.15;
     }
 
-    playerPosition.copy(meshRef.current.position);
+    const elapsedTime = state.clock.getElapsedTime();
+
+    if (isMoving) {
+      const bobOffset = Math.sin(moveCycleRef.current) * 0.11;
+      const squash = Math.sin(moveCycleRef.current) * 0.08;
+
+      meshRef.current.position.y += ((bobOffset + 0.04) - meshRef.current.position.y) * 0.22;
+      meshRef.current.scale.x += ((1.06 + squash * 0.35) - meshRef.current.scale.x) * 0.18;
+      meshRef.current.scale.y += ((0.9 - squash) - meshRef.current.scale.y) * 0.18;
+      meshRef.current.scale.z += ((1.06 + squash * 0.35) - meshRef.current.scale.z) * 0.18;
+    } else {
+      const idleFloat = Math.sin(elapsedTime * 2.4) * 0.035;
+      const idleSquash = Math.sin(elapsedTime * 2.4) * 0.025;
+
+      meshRef.current.position.y += (idleFloat - meshRef.current.position.y) * 0.16;
+      meshRef.current.scale.x += ((1 - idleSquash * 0.4) - meshRef.current.scale.x) * 0.14;
+      meshRef.current.scale.y += ((1 + idleSquash) - meshRef.current.scale.y) * 0.14;
+      meshRef.current.scale.z += ((1 - idleSquash * 0.4) - meshRef.current.scale.z) * 0.14;
+    }
+
+    playerPosition.copy(groupRef.current.position);
   });
 
   return (
-    <mesh ref={meshRef} position={playerSpawn} castShadow>
-      <boxGeometry args={PLAYER_SIZE} />
-      <meshStandardMaterial color="#ff7a00" />
-    </mesh>
+    <group ref={groupRef} position={playerSpawn}>
+      <mesh ref={meshRef} castShadow>
+        <boxGeometry args={PLAYER_SIZE} />
+        <meshStandardMaterial color="#ff7a00" />
+      </mesh>
+    </group>
   );
 }
