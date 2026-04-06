@@ -18,15 +18,18 @@ function formatElapsedTime(elapsedMs: number) {
 }
 
 export default function HUD({ playerPosition }: HUDProps) {
+  const level = useGameStore((state) => state.level);
+  const maxLevel = useGameStore((state) => state.maxLevel);
   const score = useGameStore((state) => state.score);
   const totalCoins = useGameStore((state) => state.coins.length);
   const gameStatus = useGameStore((state) => state.gameStatus);
   const roundDurationMs = useGameStore((state) => state.roundDurationMs);
   const resetGame = useGameStore((state) => state.resetGame);
   const endGame = useGameStore((state) => state.endGame);
+  const nextLevel = useGameStore((state) => state.nextLevel);
+  const restartProgress = useGameStore((state) => state.restartProgress);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
-  const gameRound = useGameStore((state) => state.gameRound);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -65,6 +68,9 @@ export default function HUD({ playerPosition }: HUDProps) {
     <div className="hud">
       <div className="hud-panel">
         <p>
+          Level: {level} / {maxLevel}
+        </p>
+        <p>
           Skor: {score} / {totalCoins}
         </p>
         <p>Sure: {formattedRemainingTime}</p>
@@ -79,7 +85,7 @@ export default function HUD({ playerPosition }: HUDProps) {
           <div className="win-panel">
             <div className="win-panel__badge">Stage Clear</div>
             <h2>Kazandin</h2>
-            <p className="win-panel__subtitle">Tum coinleri toplayip bolumu temizledin.</p>
+            <p className="win-panel__subtitle">Tum coinleri toplayip leveli temizledin.</p>
 
             <div className="win-panel__stats">
               <div className="win-stat">
@@ -93,12 +99,45 @@ export default function HUD({ playerPosition }: HUDProps) {
                 <strong>{formattedTime}</strong>
               </div>
               <div className="win-stat">
-                <span>Tur</span>
-                <strong>{gameRound + 1}</strong>
+                <span>Level</span>
+                <strong>
+                  {level} / {maxLevel}
+                </strong>
               </div>
             </div>
 
-            <button onClick={resetGame}>Tekrar Oyna</button>
+            <button onClick={nextLevel}>Sonraki Level</button>
+          </div>
+        </div>
+      )}
+
+      {gameStatus === GameStatus.Completed && (
+        <div className="win-overlay">
+          <div className="win-panel">
+            <div className="win-panel__badge">Run Complete</div>
+            <h2>Oyun Tamamlandi</h2>
+            <p className="win-panel__subtitle">10. leveli de temizledin. Tum bolumleri basariyla bitirdin.</p>
+
+            <div className="win-panel__stats">
+              <div className="win-stat">
+                <span>Son Level</span>
+                <strong>
+                  {level} / {maxLevel}
+                </strong>
+              </div>
+              <div className="win-stat">
+                <span>Toplanan</span>
+                <strong>
+                  {score} / {totalCoins}
+                </strong>
+              </div>
+              <div className="win-stat">
+                <span>Sure</span>
+                <strong>{formattedTime}</strong>
+              </div>
+            </div>
+
+            <button onClick={restartProgress}>Bastan Oyna</button>
           </div>
         </div>
       )}
@@ -108,7 +147,7 @@ export default function HUD({ playerPosition }: HUDProps) {
           <div className="win-panel win-panel--game-over">
             <div className="win-panel__badge">Time Up</div>
             <h2>Game Over</h2>
-            <p className="win-panel__subtitle">Sure bitti. Yeni tur icin tekrar dene.</p>
+            <p className="win-panel__subtitle">Sure bitti. Ayni leveli tekrar deneyebilirsin.</p>
 
             <div className="win-panel__stats">
               <div className="win-stat">
@@ -122,8 +161,10 @@ export default function HUD({ playerPosition }: HUDProps) {
                 <strong>{formattedTime}</strong>
               </div>
               <div className="win-stat">
-                <span>Tur</span>
-                <strong>{gameRound + 1}</strong>
+                <span>Level</span>
+                <strong>
+                  {level} / {maxLevel}
+                </strong>
               </div>
             </div>
 

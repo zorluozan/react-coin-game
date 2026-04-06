@@ -16,8 +16,10 @@ function formatElapsedTime(elapsedMs: number) {
 }
 
 export default function DebugPanel({ playerPosition }: DebugPanelProps) {
+  const level = useGameStore((state) => state.level);
   const score = useGameStore((state) => state.score);
   const totalCoins = useGameStore((state) => state.coins.length);
+  const obstacleCount = useGameStore((state) => state.obstacles.length);
   const gameStatus = useGameStore((state) => state.gameStatus);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
@@ -54,7 +56,9 @@ export default function DebugPanel({ playerPosition }: DebugPanelProps) {
       </div>
 
       <div className="debug-panel__stats">
+        <p>Level: {level}</p>
         <p>Score: {score} / {totalCoins}</p>
+        <p>Obstacles: {obstacleCount}</p>
         <p>Timer: {formatElapsedTime(elapsedMs)}</p>
         <p>State: {gameStatus}</p>
         <p>Player: {formattedPosition}</p>

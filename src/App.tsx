@@ -10,12 +10,12 @@ import Lights from "./components/game/Lights";
 import Obstacle from "./components/game/Obstacle";
 import Player from "./components/game/Player";
 import HUD from "./components/ui/HUD";
-import { obstacles } from "./data/obstacles";
 import { useGameStore } from "./store/useGameStore";
 
 export default function App() {
   const playerPosition = useMemo(() => new Vector3(0, 0.5, 0), []);
   const coins = useGameStore((state) => state.coins);
+  const obstacles = useGameStore((state) => state.obstacles);
   const gameRound = useGameStore((state) => state.gameRound);
 
   return (

@@ -4,6 +4,7 @@ export enum GameStatus {
   Playing = "playing",
   Won = "won",
   GameOver = "gameOver",
+  Completed = "completed",
 }
 
 export type KeyboardState = {

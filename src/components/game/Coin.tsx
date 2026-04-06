@@ -46,14 +46,13 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
   const removeElapsedRef = useRef(0);
   const didPlaySoundRef = useRef(false);
 
-  const collectedCoins = useGameStore((state) => state.collectedCoins);
+  const isCollected = useGameStore((state) => state.collectedCoins.includes(id));
   const collectCoin = useGameStore((state) => state.collectCoin);
   const gameStatus = useGameStore((state) => state.gameStatus);
 
   const [isRemoving, setIsRemoving] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
 
-  const isCollected = collectedCoins.includes(id);
   const baseY = position[1];
 
   useEffect(() => {
