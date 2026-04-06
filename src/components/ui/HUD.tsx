@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { Vector3 } from "three";
 import { GameStatus } from "../../types/game";
 import { useGameStore } from "../../store/useGameStore";
@@ -20,13 +21,45 @@ export default function HUD({ playerPosition }: HUDProps) {
   const score = useGameStore((state) => state.score);
   const totalCoins = useGameStore((state) => state.coins.length);
   const gameStatus = useGameStore((state) => state.gameStatus);
+  const roundDurationMs = useGameStore((state) => state.roundDurationMs);
   const resetGame = useGameStore((state) => state.resetGame);
+  const endGame = useGameStore((state) => state.endGame);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
   const gameRound = useGameStore((state) => state.gameRound);
+  const [now, setNow] = useState(() => Date.now());
 
-  const elapsedMs = Math.max(0, (roundFinishedAt ?? Date.now()) - roundStartedAt);
+  useEffect(() => {
+    if (roundFinishedAt !== null) {
+      setNow(roundFinishedAt);
+      return;
+    }
+
+    setNow(Date.now());
+
+    const intervalId = window.setInterval(() => {
+      setNow(Date.now());
+    }, 100);
+
+    return () => window.clearInterval(intervalId);
+  }, [roundFinishedAt, roundStartedAt]);
+
+  useEffect(() => {
+    if (gameStatus !== GameStatus.Playing) {
+      return;
+    }
+
+    const remainingMs = roundDurationMs - (Date.now() - roundStartedAt);
+
+    if (remainingMs <= 0) {
+      endGame();
+    }
+  }, [endGame, gameStatus, roundDurationMs, roundStartedAt, now]);
+
+  const elapsedMs = Math.max(0, (roundFinishedAt ?? now) - roundStartedAt);
   const formattedTime = formatElapsedTime(elapsedMs);
+  const remainingMs = Math.max(0, roundDurationMs - elapsedMs);
+  const formattedRemainingTime = formatElapsedTime(remainingMs);
 
   return (
     <div className="hud">
@@ -34,6 +67,7 @@ export default function HUD({ playerPosition }: HUDProps) {
         <p>
           Skor: {score} / {totalCoins}
         </p>
+        <p>Sure: {formattedRemainingTime}</p>
 
         <button onClick={resetGame}>Sifirla</button>
       </div>
@@ -56,6 +90,35 @@ export default function HUD({ playerPosition }: HUDProps) {
               </div>
               <div className="win-stat">
                 <span>Sure</span>
+                <strong>{formattedTime}</strong>
+              </div>
+              <div className="win-stat">
+                <span>Tur</span>
+                <strong>{gameRound + 1}</strong>
+              </div>
+            </div>
+
+            <button onClick={resetGame}>Tekrar Oyna</button>
+          </div>
+        </div>
+      )}
+
+      {gameStatus === GameStatus.GameOver && (
+        <div className="win-overlay">
+          <div className="win-panel win-panel--game-over">
+            <div className="win-panel__badge">Time Up</div>
+            <h2>Game Over</h2>
+            <p className="win-panel__subtitle">Sure bitti. Yeni tur icin tekrar dene.</p>
+
+            <div className="win-panel__stats">
+              <div className="win-stat">
+                <span>Toplanan</span>
+                <strong>
+                  {score} / {totalCoins}
+                </strong>
+              </div>
+              <div className="win-stat">
+                <span>Gecen Sure</span>
                 <strong>{formattedTime}</strong>
               </div>
               <div className="win-stat">

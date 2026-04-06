@@ -37,7 +37,7 @@ export default function Player({ playerPosition }: PlayerProps) {
   useFrame((state, delta) => {
     if (!groupRef.current || !meshRef.current) return;
 
-    if (gameStatus === GameStatus.Won) {
+    if (gameStatus !== GameStatus.Playing) {
       playerPosition.copy(groupRef.current.position);
       return;
     }

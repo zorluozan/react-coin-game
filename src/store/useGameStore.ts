@@ -10,6 +10,7 @@ type GameState = {
   collectedCoins: number[];
   coins: CoinPosition[];
   gameStatus: GameStatus;
+  roundDurationMs: number;
   playerSpawn: PlayerSpawn;
   gameRound: number;
   roundStartedAt: number;
@@ -18,11 +19,14 @@ type GameState = {
   showSpawnAreas: boolean;
   showPlayerPosition: boolean;
   collectCoin: (coinId: number) => void;
+  endGame: () => void;
   resetGame: () => void;
   toggleColliders: () => void;
   toggleSpawnAreas: () => void;
   togglePlayerPosition: () => void;
 };
+
+const ROUND_DURATION_MS = 30_000;
 
 function createInitialCoins() {
   return generateRandomCoins({
@@ -42,6 +46,7 @@ export const useGameStore = create<GameState>((set) => ({
   collectedCoins: [],
   coins: createInitialCoins(),
   gameStatus: GameStatus.Playing,
+  roundDurationMs: ROUND_DURATION_MS,
   playerSpawn: createPlayerSpawn(),
   gameRound: 0,
   roundStartedAt: Date.now(),
@@ -52,7 +57,7 @@ export const useGameStore = create<GameState>((set) => ({
 
   collectCoin: (coinId) =>
     set((state) => {
-      if (state.collectedCoins.includes(coinId) || state.gameStatus === GameStatus.Won) {
+      if (state.collectedCoins.includes(coinId) || state.gameStatus !== GameStatus.Playing) {
         return state;
       }
 
@@ -65,6 +70,18 @@ export const useGameStore = create<GameState>((set) => ({
         collectedCoins: nextCollectedCoins,
         gameStatus: didWin ? GameStatus.Won : GameStatus.Playing,
         roundFinishedAt: didWin ? Date.now() : state.roundFinishedAt,
+      };
+    }),
+
+  endGame: () =>
+    set((state) => {
+      if (state.gameStatus !== GameStatus.Playing) {
+        return state;
+      }
+
+      return {
+        gameStatus: GameStatus.GameOver,
+        roundFinishedAt: Date.now(),
       };
     }),
 
