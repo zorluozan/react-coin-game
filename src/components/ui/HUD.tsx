@@ -85,7 +85,9 @@ export default function HUD({ playerPosition }: HUDProps) {
           <div className="win-panel">
             <div className="win-panel__badge">Stage Clear</div>
             <h2>Kazandin</h2>
-            <p className="win-panel__subtitle">Tum coinleri toplayip leveli temizledin.</p>
+            <p className="win-panel__subtitle">
+              Tum coinleri toplayip leveli temizledin. Sonraki level daha kisa sure ve daha dar rotalar sunar.
+            </p>
 
             <div className="win-panel__stats">
               <div className="win-stat">

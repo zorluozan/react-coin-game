@@ -31,9 +31,9 @@ type GameState = {
   togglePlayerPosition: () => void;
 };
 
-const ROUND_DURATION_MS = 30_000;
 const MAX_LEVEL = 10;
 const LEVEL_COIN_COUNTS = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20] as const;
+const LEVEL_DURATIONS_MS = [42_000, 40_000, 38_000, 36_000, 34_000, 32_000, 30_000, 28_000, 26_000, 24_000] as const;
 
 function getCoinCountForLevel(level: number) {
   const normalizedLevel = Math.max(1, Math.min(level, MAX_LEVEL));
@@ -41,11 +41,18 @@ function getCoinCountForLevel(level: number) {
   return LEVEL_COIN_COUNTS[normalizedLevel - 1] ?? COIN_COUNT;
 }
 
+function getRoundDurationForLevel(level: number) {
+  const normalizedLevel = Math.max(1, Math.min(level, MAX_LEVEL));
+
+  return LEVEL_DURATIONS_MS[normalizedLevel - 1] ?? LEVEL_DURATIONS_MS[0];
+}
+
 function createLevelState(level: number) {
   const obstacles = getObstaclesForLevel(level);
 
   return {
     obstacles,
+    roundDurationMs: getRoundDurationForLevel(level),
     coins: generateRandomCoins({
       count: getCoinCountForLevel(level),
       obstacles,
@@ -63,7 +70,6 @@ export const useGameStore = create<GameState>((set) => ({
   collectedCoins: [],
   ...createLevelState(1),
   gameStatus: GameStatus.Playing,
-  roundDurationMs: ROUND_DURATION_MS,
   gameRound: 0,
   roundStartedAt: Date.now(),
   roundFinishedAt: null,
