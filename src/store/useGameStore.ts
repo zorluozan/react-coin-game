@@ -1,15 +1,21 @@
 import { create } from "zustand";
 import { COIN_COUNT, COIN_GENERATION_CONFIG, COIN_SIZE } from "../config/coinConfig";
-import { obstacles } from "../data/obstacles";
-import { GameStatus, type CoinPosition, type PlayerSpawn } from "../types/game";
+import { getObstaclesForLevel } from "../data/obstacles";
+import { GameStatus, type CoinPosition, type Obstacle, type PlayerSpawn } from "../types/game";
 import { generateRandomCoins } from "../utils/generateRandomCoins";
 import { getSafePlayerSpawn } from "../utils/playerSpawn";
 
 type GameState = {
+  level: number;
+  maxLevel: number;
   score: number;
+  bestScore: number;
+  bestTimeMs: number | null;
   collectedCoins: number[];
   coins: CoinPosition[];
+  obstacles: Obstacle[];
   gameStatus: GameStatus;
+  roundDurationMs: number;
   playerSpawn: PlayerSpawn;
   gameRound: number;
   roundStartedAt: number;
@@ -18,31 +24,88 @@ type GameState = {
   showSpawnAreas: boolean;
   showPlayerPosition: boolean;
   collectCoin: (coinId: number) => void;
+  endGame: () => void;
+  nextLevel: () => void;
+  restartProgress: () => void;
   resetGame: () => void;
   toggleColliders: () => void;
   toggleSpawnAreas: () => void;
   togglePlayerPosition: () => void;
 };
 
-function createInitialCoins() {
-  return generateRandomCoins({
-    count: COIN_COUNT,
-    obstacles,
-    coinSize: COIN_SIZE,
-    ...COIN_GENERATION_CONFIG,
-  });
+const MAX_LEVEL = 10;
+const LEVEL_COIN_COUNTS = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20] as const;
+const LEVEL_DURATIONS_MS = [42_000, 40_000, 38_000, 36_000, 34_000, 32_000, 30_000, 28_000, 26_000, 24_000] as const;
+const BEST_SCORE_STORAGE_KEY = "coin-game-best-score";
+const BEST_TIME_STORAGE_KEY = "coin-game-best-time-ms";
+
+function loadNumberFromStorage(key: string) {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  const rawValue = window.localStorage.getItem(key);
+
+  if (rawValue === null) {
+    return null;
+  }
+
+  const parsedValue = Number(rawValue);
+
+  return Number.isFinite(parsedValue) ? parsedValue : null;
 }
 
-function createPlayerSpawn() {
-  return getSafePlayerSpawn(obstacles);
+function saveNumberToStorage(key: string, value: number) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(key, value.toString());
+}
+
+function loadBestStats() {
+  return {
+    bestScore: loadNumberFromStorage(BEST_SCORE_STORAGE_KEY) ?? 0,
+    bestTimeMs: loadNumberFromStorage(BEST_TIME_STORAGE_KEY),
+  };
+}
+
+function getCoinCountForLevel(level: number) {
+  const normalizedLevel = Math.max(1, Math.min(level, MAX_LEVEL));
+
+  return LEVEL_COIN_COUNTS[normalizedLevel - 1] ?? COIN_COUNT;
+}
+
+function getRoundDurationForLevel(level: number) {
+  const normalizedLevel = Math.max(1, Math.min(level, MAX_LEVEL));
+
+  return LEVEL_DURATIONS_MS[normalizedLevel - 1] ?? LEVEL_DURATIONS_MS[0];
+}
+
+function createLevelState(level: number) {
+  const obstacles = getObstaclesForLevel(level);
+
+  return {
+    obstacles,
+    roundDurationMs: getRoundDurationForLevel(level),
+    coins: generateRandomCoins({
+      count: getCoinCountForLevel(level),
+      obstacles,
+      coinSize: COIN_SIZE,
+      ...COIN_GENERATION_CONFIG,
+    }),
+    playerSpawn: getSafePlayerSpawn(obstacles),
+  };
 }
 
 export const useGameStore = create<GameState>((set) => ({
+  level: 1,
+  maxLevel: MAX_LEVEL,
   score: 0,
+  ...loadBestStats(),
   collectedCoins: [],
-  coins: createInitialCoins(),
+  ...createLevelState(1),
   gameStatus: GameStatus.Playing,
-  playerSpawn: createPlayerSpawn(),
   gameRound: 0,
   roundStartedAt: Date.now(),
   roundFinishedAt: null,
@@ -52,33 +115,95 @@ export const useGameStore = create<GameState>((set) => ({
 
   collectCoin: (coinId) =>
     set((state) => {
-      if (state.collectedCoins.includes(coinId) || state.gameStatus === GameStatus.Won) {
+      if (state.collectedCoins.includes(coinId) || state.gameStatus !== GameStatus.Playing) {
         return state;
       }
 
       const nextCollectedCoins = [...state.collectedCoins, coinId];
       const nextScore = state.score + 1;
       const didWin = nextCollectedCoins.length === state.coins.length;
+      const didCompleteGame = didWin && state.level >= state.maxLevel;
+      const bestScore = Math.max(state.bestScore, nextScore);
+      const elapsedMs = Date.now() - state.roundStartedAt;
+      const bestTimeMs =
+        didWin && (state.bestTimeMs === null || elapsedMs < state.bestTimeMs) ? elapsedMs : state.bestTimeMs;
+
+      if (bestScore !== state.bestScore) {
+        saveNumberToStorage(BEST_SCORE_STORAGE_KEY, bestScore);
+      }
+
+      if (bestTimeMs !== null && bestTimeMs !== state.bestTimeMs) {
+        saveNumberToStorage(BEST_TIME_STORAGE_KEY, bestTimeMs);
+      }
 
       return {
         score: nextScore,
+        bestScore,
+        bestTimeMs,
         collectedCoins: nextCollectedCoins,
-        gameStatus: didWin ? GameStatus.Won : GameStatus.Playing,
+        gameStatus: didCompleteGame ? GameStatus.Completed : didWin ? GameStatus.Won : GameStatus.Playing,
         roundFinishedAt: didWin ? Date.now() : state.roundFinishedAt,
       };
     }),
 
+  endGame: () =>
+    set((state) => {
+      if (state.gameStatus !== GameStatus.Playing) {
+        return state;
+      }
+
+      return {
+        gameStatus: GameStatus.GameOver,
+        roundFinishedAt: Date.now(),
+      };
+    }),
+
+  nextLevel: () => {
+    const now = Date.now();
+
+    set((state) => {
+      if (state.level >= state.maxLevel) {
+        return state;
+      }
+
+      const level = state.level + 1;
+
+      return {
+        level,
+        score: 0,
+        collectedCoins: [],
+        ...createLevelState(level),
+        gameStatus: GameStatus.Playing,
+        gameRound: state.gameRound + 1,
+        roundStartedAt: now,
+        roundFinishedAt: null,
+      };
+    });
+  },
+
+  restartProgress: () => {
+    const now = Date.now();
+
+    set(() => ({
+      level: 1,
+      score: 0,
+      collectedCoins: [],
+      ...createLevelState(1),
+      gameStatus: GameStatus.Playing,
+      gameRound: 0,
+      roundStartedAt: now,
+      roundFinishedAt: null,
+    }));
+  },
+
   resetGame: () => {
-    const nextCoins = createInitialCoins();
-    const nextSpawn = createPlayerSpawn();
     const now = Date.now();
 
     set((state) => ({
+      ...createLevelState(state.level),
       score: 0,
       collectedCoins: [],
-      coins: nextCoins,
       gameStatus: GameStatus.Playing,
-      playerSpawn: nextSpawn,
       gameRound: state.gameRound + 1,
       roundStartedAt: now,
       roundFinishedAt: null,

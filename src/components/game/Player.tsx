@@ -4,7 +4,6 @@ import type { Group, Mesh } from "three";
 import { Vector3 } from "three";
 import { MAP_LIMIT } from "../../config/mapConfig";
 import { PLAYER_SIZE } from "../../config/playerConfig";
-import { obstacles } from "../../data/obstacles";
 import { useKeyboard } from "../../hooks/useKeyboard";
 import { useGameStore } from "../../store/useGameStore";
 import { GameStatus } from "../../types/game";
@@ -22,6 +21,7 @@ export default function Player({ playerPosition }: PlayerProps) {
 
   const gameStatus = useGameStore((state) => state.gameStatus);
   const playerSpawn = useGameStore((state) => state.playerSpawn);
+  const obstacles = useGameStore((state) => state.obstacles);
 
   const speed = 5;
 
@@ -37,7 +37,7 @@ export default function Player({ playerPosition }: PlayerProps) {
   useFrame((state, delta) => {
     if (!groupRef.current || !meshRef.current) return;
 
-    if (gameStatus === GameStatus.Won) {
+    if (gameStatus !== GameStatus.Playing) {
       playerPosition.copy(groupRef.current.position);
       return;
     }

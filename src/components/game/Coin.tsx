@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Group, Mesh, PointLight } from "three";
 import { Color, Vector3 } from "three";
 import { useGameStore } from "../../store/useGameStore";
+import { GameStatus } from "../../types/game";
 import { playCoinCollectSound } from "../../utils/playCoinCollectSound";
 
 type CoinProps = {
@@ -45,13 +46,13 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
   const removeElapsedRef = useRef(0);
   const didPlaySoundRef = useRef(false);
 
-  const collectedCoins = useGameStore((state) => state.collectedCoins);
+  const isCollected = useGameStore((state) => state.collectedCoins.includes(id));
   const collectCoin = useGameStore((state) => state.collectCoin);
+  const gameStatus = useGameStore((state) => state.gameStatus);
 
   const [isRemoving, setIsRemoving] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
 
-  const isCollected = collectedCoins.includes(id);
   const baseY = position[1];
 
   useEffect(() => {
@@ -118,7 +119,7 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
 
       const distance = groupRef.current.position.distanceTo(playerPosition);
 
-      if (distance < 1.2) {
+      if (gameStatus === GameStatus.Playing && distance < 1.2) {
         collectCoin(id);
       }
 
