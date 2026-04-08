@@ -21,6 +21,8 @@ export default function HUD({ playerPosition }: HUDProps) {
   const level = useGameStore((state) => state.level);
   const maxLevel = useGameStore((state) => state.maxLevel);
   const score = useGameStore((state) => state.score);
+  const bestScore = useGameStore((state) => state.bestScore);
+  const bestTimeMs = useGameStore((state) => state.bestTimeMs);
   const totalCoins = useGameStore((state) => state.coins.length);
   const gameStatus = useGameStore((state) => state.gameStatus);
   const roundDurationMs = useGameStore((state) => state.roundDurationMs);
@@ -63,6 +65,7 @@ export default function HUD({ playerPosition }: HUDProps) {
   const formattedTime = formatElapsedTime(elapsedMs);
   const remainingMs = Math.max(0, roundDurationMs - elapsedMs);
   const formattedRemainingTime = formatElapsedTime(remainingMs);
+  const formattedBestTime = bestTimeMs === null ? "--:--.-" : formatElapsedTime(bestTimeMs);
 
   return (
     <div className="hud">
@@ -76,6 +79,11 @@ export default function HUD({ playerPosition }: HUDProps) {
         <p>Sure: {formattedRemainingTime}</p>
 
         <button onClick={resetGame}>Sifirla</button>
+
+        <div className="hud-panel__records">
+          <p>Best Score: {bestScore}</p>
+          <p>Best Time: {formattedBestTime}</p>
+        </div>
       </div>
 
       <DebugPanel playerPosition={playerPosition} />

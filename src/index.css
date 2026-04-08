@@ -47,6 +47,21 @@ canvas {
   font-weight: 700;
 }
 
+.hud-panel__records {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hud-panel__records p {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 247, 214, 0.95);
+}
+
 .debug-panel {
   min-width: 280px;
   background: rgba(8, 12, 22, 0.78);
@@ -208,6 +223,11 @@ canvas {
     width: auto;
     justify-content: space-between;
     gap: 10px;
+  }
+
+  .hud-panel__records {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .win-panel {
