@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { COIN_COUNT, COIN_GENERATION_CONFIG, COIN_SIZE } from "../config/coinConfig";
+import { ENEMY_CONFIG } from "../config/enemyConfig";
 import { getObstaclesForLevel } from "../data/obstacles";
 import { GameStatus, type CoinPosition, type Obstacle, type PlayerSpawn } from "../types/game";
 import { generateRandomCoins } from "../utils/generateRandomCoins";
@@ -94,7 +95,7 @@ function createLevelState(level: number) {
       coinSize: COIN_SIZE,
       ...COIN_GENERATION_CONFIG,
     }),
-    playerSpawn: getSafePlayerSpawn(obstacles),
+    playerSpawn: getSafePlayerSpawn(obstacles, ENEMY_CONFIG.enabled ? ENEMY_CONFIG.routes : []),
   };
 }
 

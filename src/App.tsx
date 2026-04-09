@@ -2,8 +2,10 @@ import { Canvas } from "@react-three/fiber";
 import { useMemo } from "react";
 import { Vector3 } from "three";
 import Coin from "./components/game/Coin";
+import Enemy from "./components/game/Enemy";
 import PlayerPositionMarker from "./components/debug/PlayerPositionMarker";
 import SpawnDebugAreas from "./components/debug/SpawnDebugAreas";
+import { ENEMY_CONFIG } from "./config/enemyConfig";
 import FollowCamera from "./components/game/FollowCamera";
 import Ground from "./components/game/Ground";
 import Lights from "./components/game/Lights";
@@ -31,6 +33,11 @@ export default function App() {
         <PlayerPositionMarker playerPosition={playerPosition} />
         <Player playerPosition={playerPosition} />
         <FollowCamera target={playerPosition} />
+
+        {ENEMY_CONFIG.enabled &&
+          ENEMY_CONFIG.routes.map((patrolRoute) => (
+            <Enemy key={`${gameRound}-${patrolRoute.id}`} patrolRoute={patrolRoute} playerPosition={playerPosition} />
+          ))}
 
         {coins.map((position, index) => (
           <Coin key={`${gameRound}-${index}`} id={index} position={position} playerPosition={playerPosition} />
