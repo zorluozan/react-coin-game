@@ -3,8 +3,10 @@ import { useEffect, useRef } from "react";
 import type { Group, Mesh } from "three";
 import { MathUtils, Vector3 } from "three";
 import { ENEMY_CONFIG, ENEMY_SIZE, type PatrolRoute } from "../../config/enemyConfig";
+import { PLAYER_SIZE } from "../../config/playerConfig";
 import { useGameStore } from "../../store/useGameStore";
-import { GameStatus } from "../../types/game";
+import { GameOverReason, GameStatus } from "../../types/game";
+import { boxesOverlap, getBoxBounds } from "../../utils/collision";
 
 type EnemyProps = {
   patrolRoute: PatrolRoute;
@@ -93,8 +95,14 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
 
     currentEnemyPosition.copy(groupRef.current.position);
 
-    if (currentEnemyPosition.distanceTo(playerPosition) <= ENEMY_CONFIG.collisionDistance) {
-      endGame();
+    const enemyBounds = getBoxBounds(
+      [currentEnemyPosition.x, currentEnemyPosition.y, currentEnemyPosition.z],
+      ENEMY_SIZE,
+    );
+    const playerBounds = getBoxBounds([playerPosition.x, playerPosition.y, playerPosition.z], PLAYER_SIZE);
+
+    if (boxesOverlap(enemyBounds, playerBounds)) {
+      endGame(GameOverReason.Collision);
     }
   });
 

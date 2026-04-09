@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { COIN_COUNT, COIN_GENERATION_CONFIG, COIN_SIZE } from "../config/coinConfig";
 import { ENEMY_CONFIG } from "../config/enemyConfig";
 import { getObstaclesForLevel } from "../data/obstacles";
-import { GameStatus, type CoinPosition, type Obstacle, type PlayerSpawn } from "../types/game";
+import { GameOverReason, GameStatus, type CoinPosition, type Obstacle, type PlayerSpawn } from "../types/game";
 import { generateRandomCoins } from "../utils/generateRandomCoins";
 import { getSafePlayerSpawn } from "../utils/playerSpawn";
 
@@ -21,11 +21,12 @@ type GameState = {
   gameRound: number;
   roundStartedAt: number;
   roundFinishedAt: number | null;
+  gameOverReason: GameOverReason | null;
   showColliders: boolean;
   showSpawnAreas: boolean;
   showPlayerPosition: boolean;
   collectCoin: (coinId: number) => void;
-  endGame: () => void;
+  endGame: (reason: GameOverReason) => void;
   nextLevel: () => void;
   restartProgress: () => void;
   resetGame: () => void;
@@ -110,6 +111,7 @@ export const useGameStore = create<GameState>((set) => ({
   gameRound: 0,
   roundStartedAt: Date.now(),
   roundFinishedAt: null,
+  gameOverReason: null,
   showColliders: false,
   showSpawnAreas: false,
   showPlayerPosition: false,
@@ -144,10 +146,11 @@ export const useGameStore = create<GameState>((set) => ({
         collectedCoins: nextCollectedCoins,
         gameStatus: didCompleteGame ? GameStatus.Completed : didWin ? GameStatus.Won : GameStatus.Playing,
         roundFinishedAt: didWin ? Date.now() : state.roundFinishedAt,
+        gameOverReason: didWin ? null : state.gameOverReason,
       };
     }),
 
-  endGame: () =>
+  endGame: (reason) =>
     set((state) => {
       if (state.gameStatus !== GameStatus.Playing) {
         return state;
@@ -156,6 +159,7 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         gameStatus: GameStatus.GameOver,
         roundFinishedAt: Date.now(),
+        gameOverReason: reason,
       };
     }),
 
@@ -178,6 +182,7 @@ export const useGameStore = create<GameState>((set) => ({
         gameRound: state.gameRound + 1,
         roundStartedAt: now,
         roundFinishedAt: null,
+        gameOverReason: null,
       };
     });
   },
@@ -194,6 +199,7 @@ export const useGameStore = create<GameState>((set) => ({
       gameRound: 0,
       roundStartedAt: now,
       roundFinishedAt: null,
+      gameOverReason: null,
     }));
   },
 
@@ -208,6 +214,7 @@ export const useGameStore = create<GameState>((set) => ({
       gameRound: state.gameRound + 1,
       roundStartedAt: now,
       roundFinishedAt: null,
+      gameOverReason: null,
     }));
   },
 

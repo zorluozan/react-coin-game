@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Vector3 } from "three";
-import { GameStatus } from "../../types/game";
+import { GameOverReason, GameStatus } from "../../types/game";
 import { useGameStore } from "../../store/useGameStore";
 import DebugPanel from "./DebugPanel";
 
@@ -32,6 +32,7 @@ export default function HUD({ playerPosition }: HUDProps) {
   const restartProgress = useGameStore((state) => state.restartProgress);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
+  const gameOverReason = useGameStore((state) => state.gameOverReason);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -57,7 +58,7 @@ export default function HUD({ playerPosition }: HUDProps) {
     const remainingMs = roundDurationMs - (Date.now() - roundStartedAt);
 
     if (remainingMs <= 0) {
-      endGame();
+      endGame(GameOverReason.TimeUp);
     }
   }, [endGame, gameStatus, roundDurationMs, roundStartedAt, now]);
 
@@ -66,6 +67,11 @@ export default function HUD({ playerPosition }: HUDProps) {
   const remainingMs = Math.max(0, roundDurationMs - elapsedMs);
   const formattedRemainingTime = formatElapsedTime(remainingMs);
   const formattedBestTime = bestTimeMs === null ? "--:--.-" : formatElapsedTime(bestTimeMs);
+  const gameOverBadge = gameOverReason === GameOverReason.TimeUp ? "Time Up" : "Collision";
+  const gameOverSubtitle =
+    gameOverReason === GameOverReason.TimeUp
+      ? "Sure bitti. Ayni leveli tekrar deneyebilirsin."
+      : "Bir engele ya da devriyeye temas ettin. Sure bitmeden run sona erdi.";
 
   return (
     <div className="hud">
@@ -155,9 +161,9 @@ export default function HUD({ playerPosition }: HUDProps) {
       {gameStatus === GameStatus.GameOver && (
         <div className="win-overlay">
           <div className="win-panel win-panel--game-over">
-            <div className="win-panel__badge">Time Up</div>
+            <div className="win-panel__badge">{gameOverBadge}</div>
             <h2>Game Over</h2>
-            <p className="win-panel__subtitle">Sure bitti. Ayni leveli tekrar deneyebilirsin.</p>
+            <p className="win-panel__subtitle">{gameOverSubtitle}</p>
 
             <div className="win-panel__stats">
               <div className="win-stat">

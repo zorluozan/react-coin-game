@@ -7,6 +7,11 @@ export enum GameStatus {
   Completed = "completed",
 }
 
+export enum GameOverReason {
+  TimeUp = "timeUp",
+  Collision = "collision",
+}
+
 export type KeyboardState = {
   forward: boolean;
   backward: boolean;
