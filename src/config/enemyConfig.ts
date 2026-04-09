@@ -1,6 +1,14 @@
+export type EnemyWaypoint = {
+  id: string;
+  position: [number, number, number];
+};
+
+export type PatrolRouteMode = "loop" | "ping-pong";
+
 export type PatrolRoute = {
   id: string;
-  points: Array<[number, number, number]>;
+  mode: PatrolRouteMode;
+  waypoints: EnemyWaypoint[];
 };
 
 export const ENEMY_SIZE: [number, number, number] = [1, 1, 1];
@@ -14,16 +22,21 @@ export const ENEMY_CONFIG = {
   routes: [
     {
       id: "north-lane",
-      points: [
-        [-11, 0.5, -10],
-        [11, 0.5, -10],
+      mode: "ping-pong",
+      waypoints: [
+        { id: "north-west", position: [-11, 0.5, -10] },
+        { id: "north-center", position: [0, 0.5, -8.5] },
+        { id: "north-east", position: [11, 0.5, -10] },
       ],
     },
     {
       id: "south-lane",
-      points: [
-        [11, 0.5, 10],
-        [-11, 0.5, 10],
+      mode: "loop",
+      waypoints: [
+        { id: "south-east", position: [11, 0.5, 10] },
+        { id: "south-mid", position: [2, 0.5, 11.5] },
+        { id: "south-west", position: [-11, 0.5, 10] },
+        { id: "south-return", position: [-2, 0.5, 8.5] },
       ],
     },
   ] satisfies PatrolRoute[],

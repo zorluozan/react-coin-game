@@ -9,9 +9,9 @@ const ENEMY_CLEARANCE = 2.4;
 
 function isFarEnoughFromEnemyRoutes(spawn: PlayerSpawn, patrolRoutes: PatrolRoute[]) {
   return patrolRoutes.every((route) =>
-    route.points.every((point) => {
-      const dx = point[0] - spawn[0];
-      const dz = point[2] - spawn[2];
+    route.waypoints.every((waypoint) => {
+      const dx = waypoint.position[0] - spawn[0];
+      const dz = waypoint.position[2] - spawn[2];
 
       return Math.sqrt(dx * dx + dz * dz) >= ENEMY_CLEARANCE;
     }),

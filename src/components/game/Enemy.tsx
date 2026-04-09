@@ -20,8 +20,18 @@ const currentEnemyPosition = new Vector3();
 export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
   const groupRef = useRef<Group>(null);
   const meshRef = useRef<Mesh>(null);
-  const routeIndexRef = useRef(0);
+  const currentWaypointIndexRef = useRef(0);
   const directionRef = useRef(1);
+
+  const getWaypointIndex = (index: number) => {
+    const waypointCount = patrolRoute.waypoints.length;
+
+    if (waypointCount === 0) {
+      return 0;
+    }
+
+    return (index + waypointCount) % waypointCount;
+  };
 
   const gameStatus = useGameStore((state) => state.gameStatus);
   const gameRound = useGameStore((state) => state.gameRound);
@@ -29,13 +39,13 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
   const endGame = useGameStore((state) => state.endGame);
 
   useEffect(() => {
-    const firstPoint = patrolRoute.points[0];
+    const firstWaypoint = patrolRoute.waypoints[0];
 
-    routeIndexRef.current = 0;
+    currentWaypointIndexRef.current = 0;
     directionRef.current = 1;
 
-    if (groupRef.current) {
-      groupRef.current.position.set(firstPoint[0], firstPoint[1], firstPoint[2]);
+    if (groupRef.current && firstWaypoint) {
+      groupRef.current.position.set(firstWaypoint.position[0], firstWaypoint.position[1], firstWaypoint.position[2]);
       groupRef.current.rotation.set(0, Math.PI / 2, 0);
     }
 
@@ -47,7 +57,7 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
   }, [gameRound, patrolRoute]);
 
   useFrame((state, delta) => {
-    if (!groupRef.current || !meshRef.current || patrolRoute.points.length < 2) {
+    if (!groupRef.current || !meshRef.current || patrolRoute.waypoints.length < 2) {
       return;
     }
 
@@ -68,22 +78,30 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
       return;
     }
 
-    const nextIndex = routeIndexRef.current + directionRef.current;
-    const targetPoint = patrolRoute.points[nextIndex];
+    const currentWaypointIndex = currentWaypointIndexRef.current;
+    let nextWaypointIndex = getWaypointIndex(currentWaypointIndex + directionRef.current);
 
-    nextTargetPosition.set(targetPoint[0], targetPoint[1], targetPoint[2]);
+    if (patrolRoute.mode === "ping-pong") {
+      const lastWaypointIndex = patrolRoute.waypoints.length - 1;
+
+      if (currentWaypointIndex === lastWaypointIndex) {
+        directionRef.current = -1;
+        nextWaypointIndex = currentWaypointIndex - 1;
+      } else if (currentWaypointIndex === 0 && directionRef.current < 0) {
+        directionRef.current = 1;
+        nextWaypointIndex = 1;
+      }
+    }
+
+    const targetWaypoint = patrolRoute.waypoints[nextWaypointIndex];
+
+    nextTargetPosition.set(targetWaypoint.position[0], targetWaypoint.position[1], targetWaypoint.position[2]);
     moveDirection.subVectors(nextTargetPosition, groupRef.current.position);
 
     const distanceToTarget = moveDirection.length();
 
     if (distanceToTarget < 0.08) {
-      if (nextIndex === patrolRoute.points.length - 1 || nextIndex === 0) {
-        directionRef.current *= -1;
-      } else {
-        routeIndexRef.current = nextIndex;
-      }
-
-      routeIndexRef.current = nextIndex;
+      currentWaypointIndexRef.current = nextWaypointIndex;
       return;
     }
 
@@ -107,7 +125,7 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
   });
 
   return (
-    <group ref={groupRef} position={patrolRoute.points[0]}>
+    <group ref={groupRef} position={patrolRoute.waypoints[0].position}>
       <mesh ref={meshRef} castShadow>
         <sphereGeometry args={[ENEMY_SIZE[0] * 0.5, 24, 24]} />
         <meshStandardMaterial color="#e23d28" emissive="#7f1d1d" emissiveIntensity={0.65} />
