@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { Group, Mesh } from "three";
 import { MathUtils, Vector3 } from "three";
 import { ENEMY_CONFIG, ENEMY_SIZE, type PatrolRoute } from "../../config/enemyConfig";
-import { PLAYER_SIZE } from "../../config/playerConfig";
+import { PLAYER_ENEMY_STOMP_CLEARANCE, PLAYER_SIZE } from "../../config/playerConfig";
 import { useGameStore } from "../../store/useGameStore";
 import { GameOverReason, GameStatus } from "../../types/game";
 import { boxesOverlap, getBoxBounds } from "../../utils/collision";
@@ -22,6 +22,7 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
   const meshRef = useRef<Mesh>(null);
   const currentWaypointIndexRef = useRef(0);
   const directionRef = useRef(1);
+  const stompCooldownRef = useRef(0);
 
   const getWaypointIndex = (index: number) => {
     const waypointCount = patrolRoute.waypoints.length;
@@ -37,6 +38,7 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
   const gameRound = useGameStore((state) => state.gameRound);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const endGame = useGameStore((state) => state.endGame);
+  const triggerPlayerBounce = useGameStore((state) => state.triggerPlayerBounce);
 
   useEffect(() => {
     const firstWaypoint = patrolRoute.waypoints[0];
@@ -54,6 +56,8 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
       meshRef.current.scale.set(1, 1, 1);
       meshRef.current.rotation.set(0, 0, 0);
     }
+
+    stompCooldownRef.current = 0;
   }, [gameRound, patrolRoute]);
 
   useFrame((state, delta) => {
@@ -62,6 +66,7 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
     }
 
     const elapsedTime = state.clock.getElapsedTime();
+    stompCooldownRef.current = Math.max(0, stompCooldownRef.current - delta);
     const idleBob = Math.sin(elapsedTime * 4) * ENEMY_CONFIG.hoverAmplitude;
     const squash = Math.sin(elapsedTime * 8) * 0.04;
 
@@ -118,8 +123,18 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
       ENEMY_SIZE,
     );
     const playerBounds = getBoxBounds([playerPosition.x, playerPosition.y, playerPosition.z], PLAYER_SIZE);
+    const enemyTop = currentEnemyPosition.y + ENEMY_SIZE[1] / 2;
+    const playerBottom = playerPosition.y - PLAYER_SIZE[1] / 2;
+    const isJumpingOverEnemy = playerBottom >= enemyTop - PLAYER_ENEMY_STOMP_CLEARANCE;
 
-    if (boxesOverlap(enemyBounds, playerBounds)) {
+    const isOverlappingPlayer = boxesOverlap(enemyBounds, playerBounds);
+
+    if (isOverlappingPlayer && isJumpingOverEnemy && stompCooldownRef.current <= 0) {
+      triggerPlayerBounce();
+      stompCooldownRef.current = 0.2;
+    }
+
+    if (isOverlappingPlayer && !isJumpingOverEnemy) {
       endGame(GameOverReason.Collision);
     }
   });

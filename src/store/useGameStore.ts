@@ -22,6 +22,7 @@ type GameState = {
   roundStartedAt: number;
   roundFinishedAt: number | null;
   gameOverReason: GameOverReason | null;
+  playerBounceToken: number;
   showColliders: boolean;
   showSpawnAreas: boolean;
   showPlayerPosition: boolean;
@@ -30,6 +31,7 @@ type GameState = {
   nextLevel: () => void;
   restartProgress: () => void;
   resetGame: () => void;
+  triggerPlayerBounce: () => void;
   toggleColliders: () => void;
   toggleSpawnAreas: () => void;
   togglePlayerPosition: () => void;
@@ -112,6 +114,7 @@ export const useGameStore = create<GameState>((set) => ({
   roundStartedAt: Date.now(),
   roundFinishedAt: null,
   gameOverReason: null,
+  playerBounceToken: 0,
   showColliders: false,
   showSpawnAreas: false,
   showPlayerPosition: false,
@@ -147,6 +150,7 @@ export const useGameStore = create<GameState>((set) => ({
         gameStatus: didCompleteGame ? GameStatus.Completed : didWin ? GameStatus.Won : GameStatus.Playing,
         roundFinishedAt: didWin ? Date.now() : state.roundFinishedAt,
         gameOverReason: didWin ? null : state.gameOverReason,
+        playerBounceToken: state.playerBounceToken,
       };
     }),
 
@@ -183,6 +187,7 @@ export const useGameStore = create<GameState>((set) => ({
         roundStartedAt: now,
         roundFinishedAt: null,
         gameOverReason: null,
+        playerBounceToken: state.playerBounceToken,
       };
     });
   },
@@ -200,6 +205,7 @@ export const useGameStore = create<GameState>((set) => ({
       roundStartedAt: now,
       roundFinishedAt: null,
       gameOverReason: null,
+      playerBounceToken: 0,
     }));
   },
 
@@ -215,8 +221,11 @@ export const useGameStore = create<GameState>((set) => ({
       roundStartedAt: now,
       roundFinishedAt: null,
       gameOverReason: null,
+      playerBounceToken: state.playerBounceToken,
     }));
   },
+
+  triggerPlayerBounce: () => set((state) => ({ playerBounceToken: state.playerBounceToken + 1 })),
 
   toggleColliders: () => set((state) => ({ showColliders: !state.showColliders })),
   toggleSpawnAreas: () => set((state) => ({ showSpawnAreas: !state.showSpawnAreas })),

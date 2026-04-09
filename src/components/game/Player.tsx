@@ -9,6 +9,9 @@ import {
   PLAYER_DASH_DURATION,
   PLAYER_DASH_SPEED,
   PLAYER_DECELERATION,
+  PLAYER_ENEMY_BOUNCE_SPEED,
+  PLAYER_GRAVITY,
+  PLAYER_JUMP_SPEED,
   PLAYER_MAX_SPEED,
   PLAYER_SIZE,
 } from "../../config/playerConfig";
@@ -27,11 +30,14 @@ export default function Player({ playerPosition }: PlayerProps) {
   const materialRef = useRef<MeshStandardMaterial>(null);
   const moveCycleRef = useRef(0);
   const velocityRef = useRef(new Vector3());
+  const verticalVelocityRef = useRef(0);
   const facingDirectionRef = useRef(new Vector3(0, 0, 1));
   const dashDirectionRef = useRef(new Vector3(0, 0, 1));
   const dashTimerRef = useRef(0);
   const dashCooldownRef = useRef(0);
   const dashPressedRef = useRef(false);
+  const jumpPressedRef = useRef(false);
+  const isGroundedRef = useRef(true);
   const collisionNudgeRef = useRef(new Vector3());
   const collisionPulseRef = useRef(0);
   const keys = useKeyboard();
@@ -39,6 +45,9 @@ export default function Player({ playerPosition }: PlayerProps) {
   const gameStatus = useGameStore((state) => state.gameStatus);
   const playerSpawn = useGameStore((state) => state.playerSpawn);
   const obstacles = useGameStore((state) => state.obstacles);
+  const playerBounceToken = useGameStore((state) => state.playerBounceToken);
+  const lastProcessedBounceRef = useRef(playerBounceToken);
+  const groundY = playerSpawn[1];
 
   useEffect(() => {
     if (!groupRef.current || !meshRef.current) return;
@@ -53,6 +62,9 @@ export default function Player({ playerPosition }: PlayerProps) {
     dashTimerRef.current = 0;
     dashCooldownRef.current = 0;
     dashPressedRef.current = false;
+    jumpPressedRef.current = false;
+    isGroundedRef.current = true;
+    verticalVelocityRef.current = 0;
     collisionNudgeRef.current.set(0, 0, 0);
     collisionPulseRef.current = 0;
     velocityRef.current.set(0, 0, 0);
@@ -64,9 +76,12 @@ export default function Player({ playerPosition }: PlayerProps) {
 
     if (gameStatus !== GameStatus.Playing) {
       velocityRef.current.set(0, 0, 0);
+      verticalVelocityRef.current = 0;
       dashTimerRef.current = 0;
       dashCooldownRef.current = 0;
       dashPressedRef.current = keys.dash;
+      jumpPressedRef.current = keys.jump;
+      isGroundedRef.current = true;
       collisionNudgeRef.current.set(0, 0, 0);
       collisionPulseRef.current = 0;
       playerPosition.copy(groupRef.current.position);
@@ -83,7 +98,9 @@ export default function Player({ playerPosition }: PlayerProps) {
 
     const hasMoveInput = moveX !== 0 || moveZ !== 0;
     const dashPressedThisFrame = keys.dash && !dashPressedRef.current;
+    const jumpPressedThisFrame = keys.jump && !jumpPressedRef.current;
     dashPressedRef.current = keys.dash;
+    jumpPressedRef.current = keys.jump;
 
     if (hasMoveInput) {
       const length = Math.sqrt(moveX * moveX + moveZ * moveZ);
@@ -94,7 +111,21 @@ export default function Player({ playerPosition }: PlayerProps) {
 
     const velocity = velocityRef.current;
     const collisionNudge = collisionNudgeRef.current;
+    const wasGrounded = isGroundedRef.current;
     dashCooldownRef.current = Math.max(0, dashCooldownRef.current - delta);
+
+    if (playerBounceToken !== lastProcessedBounceRef.current) {
+      verticalVelocityRef.current = Math.max(verticalVelocityRef.current, PLAYER_ENEMY_BOUNCE_SPEED);
+      isGroundedRef.current = false;
+      collisionPulseRef.current = Math.max(collisionPulseRef.current, 0.55);
+      lastProcessedBounceRef.current = playerBounceToken;
+    }
+
+    if (jumpPressedThisFrame && isGroundedRef.current) {
+      verticalVelocityRef.current = PLAYER_JUMP_SPEED;
+      isGroundedRef.current = false;
+      collisionPulseRef.current = Math.max(collisionPulseRef.current, 0.22);
+    }
 
     if (dashPressedThisFrame && dashTimerRef.current <= 0 && dashCooldownRef.current <= 0) {
       if (hasMoveInput) {
@@ -178,6 +209,22 @@ export default function Player({ playerPosition }: PlayerProps) {
       velocity.z = 0;
     }
 
+    verticalVelocityRef.current -= PLAYER_GRAVITY * delta;
+    const nextY = currentY + verticalVelocityRef.current * delta;
+
+    if (nextY <= groundY) {
+      if (!wasGrounded && verticalVelocityRef.current < -0.5) {
+        collisionPulseRef.current = Math.max(collisionPulseRef.current, 0.45);
+      }
+
+      groupRef.current.position.y = groundY;
+      verticalVelocityRef.current = 0;
+      isGroundedRef.current = true;
+    } else {
+      groupRef.current.position.y = nextY;
+      isGroundedRef.current = false;
+    }
+
     if (isMoving) {
       const targetAngle = Math.atan2(velocity.x, velocity.z);
       meshRef.current.rotation.y += (targetAngle - meshRef.current.rotation.y) * 0.15;
@@ -193,26 +240,31 @@ export default function Player({ playerPosition }: PlayerProps) {
       const squash = Math.sin(moveCycleRef.current) * 0.08;
       const impactLift = collisionPulse * 0.05;
       const dashStretch = isDashing ? 0.22 : 0;
+      const jumpLift = Math.max(0, groupRef.current.position.y - groundY) * 0.22;
+      const airStretch = isGroundedRef.current ? 0 : 0.18;
       const impactStretch = collisionPulse * 0.16 + dashStretch;
 
       meshRef.current.position.x += (collisionNudge.x - meshRef.current.position.x) * 0.28;
-      meshRef.current.position.y += ((bobOffset + 0.04 + impactLift + dashStretch * 0.08) - meshRef.current.position.y) * 0.22;
+      meshRef.current.position.y +=
+        ((bobOffset + 0.04 + impactLift + dashStretch * 0.08 + jumpLift) - meshRef.current.position.y) * 0.22;
       meshRef.current.position.z += (collisionNudge.z - meshRef.current.position.z) * 0.28;
-      meshRef.current.scale.x += ((1.06 + squash * 0.35 + impactStretch) - meshRef.current.scale.x) * 0.18;
-      meshRef.current.scale.y += ((0.9 - squash - impactStretch * 1.1) - meshRef.current.scale.y) * 0.18;
-      meshRef.current.scale.z += ((1.06 + squash * 0.35 + impactStretch) - meshRef.current.scale.z) * 0.18;
+      meshRef.current.scale.x += ((1.06 + squash * 0.35 + impactStretch + airStretch) - meshRef.current.scale.x) * 0.18;
+      meshRef.current.scale.y += ((0.9 - squash - impactStretch * 1.1 - airStretch * 0.8) - meshRef.current.scale.y) * 0.18;
+      meshRef.current.scale.z += ((1.06 + squash * 0.35 + impactStretch + airStretch) - meshRef.current.scale.z) * 0.18;
     } else {
       const idleFloat = Math.sin(elapsedTime * 2.4) * 0.035;
       const idleSquash = Math.sin(elapsedTime * 2.4) * 0.025;
       const impactLift = collisionPulse * 0.04;
       const impactStretch = collisionPulse * 0.12;
+      const jumpLift = Math.max(0, groupRef.current.position.y - groundY) * 0.24;
+      const airStretch = isGroundedRef.current ? 0 : 0.15;
 
       meshRef.current.position.x += (collisionNudge.x - meshRef.current.position.x) * 0.22;
-      meshRef.current.position.y += ((idleFloat + impactLift) - meshRef.current.position.y) * 0.16;
+      meshRef.current.position.y += ((idleFloat + impactLift + jumpLift) - meshRef.current.position.y) * 0.16;
       meshRef.current.position.z += (collisionNudge.z - meshRef.current.position.z) * 0.22;
-      meshRef.current.scale.x += ((1 - idleSquash * 0.4 + impactStretch) - meshRef.current.scale.x) * 0.14;
-      meshRef.current.scale.y += ((1 + idleSquash - impactStretch * 0.9) - meshRef.current.scale.y) * 0.14;
-      meshRef.current.scale.z += ((1 - idleSquash * 0.4 + impactStretch) - meshRef.current.scale.z) * 0.14;
+      meshRef.current.scale.x += ((1 - idleSquash * 0.4 + impactStretch + airStretch) - meshRef.current.scale.x) * 0.14;
+      meshRef.current.scale.y += ((1 + idleSquash - impactStretch * 0.9 - airStretch * 0.85) - meshRef.current.scale.y) * 0.14;
+      meshRef.current.scale.z += ((1 - idleSquash * 0.4 + impactStretch + airStretch) - meshRef.current.scale.z) * 0.14;
     }
 
     if (materialRef.current) {
