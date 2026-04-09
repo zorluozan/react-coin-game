@@ -17,6 +17,7 @@ export type KeyboardState = {
   backward: boolean;
   left: boolean;
   right: boolean;
+  dash: boolean;
 };
 
 export type Obstacle = {

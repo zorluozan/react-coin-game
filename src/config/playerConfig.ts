@@ -4,6 +4,9 @@ export const PLAYER_SIZE: [number, number, number] = [1, 1, 1];
 export const PLAYER_MAX_SPEED = 6;
 export const PLAYER_ACCELERATION = 22;
 export const PLAYER_DECELERATION = 28;
+export const PLAYER_DASH_SPEED = 15;
+export const PLAYER_DASH_DURATION = 0.15;
+export const PLAYER_DASH_COOLDOWN = 0.8;
 export const PLAYER_SPAWN: PlayerSpawn = [0, 0.5, 0];
 export const PLAYER_FALLBACK_SPAWNS: PlayerSpawn[] = [
   [0, 0.5, -6],

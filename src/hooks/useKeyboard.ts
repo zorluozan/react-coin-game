@@ -6,6 +6,7 @@ const initialState: KeyboardState = {
   backward: false,
   left: false,
   right: false,
+  dash: false,
 };
 
 export function useKeyboard() {
@@ -19,6 +20,7 @@ export function useKeyboard() {
         backward: event.code === "KeyS" ? true : prev.backward,
         left: event.code === "KeyA" ? true : prev.left,
         right: event.code === "KeyD" ? true : prev.right,
+        dash: event.code === "Space" ? true : prev.dash,
       }));
     };
 
@@ -29,6 +31,7 @@ export function useKeyboard() {
         backward: event.code === "KeyS" ? false : prev.backward,
         left: event.code === "KeyA" ? false : prev.left,
         right: event.code === "KeyD" ? false : prev.right,
+        dash: event.code === "Space" ? false : prev.dash,
       }));
     };
 

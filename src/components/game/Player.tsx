@@ -5,6 +5,9 @@ import { Color, Vector3 } from "three";
 import { MAP_LIMIT } from "../../config/mapConfig";
 import {
   PLAYER_ACCELERATION,
+  PLAYER_DASH_COOLDOWN,
+  PLAYER_DASH_DURATION,
+  PLAYER_DASH_SPEED,
   PLAYER_DECELERATION,
   PLAYER_MAX_SPEED,
   PLAYER_SIZE,
@@ -24,6 +27,11 @@ export default function Player({ playerPosition }: PlayerProps) {
   const materialRef = useRef<MeshStandardMaterial>(null);
   const moveCycleRef = useRef(0);
   const velocityRef = useRef(new Vector3());
+  const facingDirectionRef = useRef(new Vector3(0, 0, 1));
+  const dashDirectionRef = useRef(new Vector3(0, 0, 1));
+  const dashTimerRef = useRef(0);
+  const dashCooldownRef = useRef(0);
+  const dashPressedRef = useRef(false);
   const collisionNudgeRef = useRef(new Vector3());
   const collisionPulseRef = useRef(0);
   const keys = useKeyboard();
@@ -40,6 +48,11 @@ export default function Player({ playerPosition }: PlayerProps) {
     meshRef.current.position.set(0, 0, 0);
     meshRef.current.rotation.set(0, 0, 0);
     meshRef.current.scale.set(1, 1, 1);
+    facingDirectionRef.current.set(0, 0, 1);
+    dashDirectionRef.current.set(0, 0, 1);
+    dashTimerRef.current = 0;
+    dashCooldownRef.current = 0;
+    dashPressedRef.current = false;
     collisionNudgeRef.current.set(0, 0, 0);
     collisionPulseRef.current = 0;
     velocityRef.current.set(0, 0, 0);
@@ -51,6 +64,9 @@ export default function Player({ playerPosition }: PlayerProps) {
 
     if (gameStatus !== GameStatus.Playing) {
       velocityRef.current.set(0, 0, 0);
+      dashTimerRef.current = 0;
+      dashCooldownRef.current = 0;
+      dashPressedRef.current = keys.dash;
       collisionNudgeRef.current.set(0, 0, 0);
       collisionPulseRef.current = 0;
       playerPosition.copy(groupRef.current.position);
@@ -66,29 +82,60 @@ export default function Player({ playerPosition }: PlayerProps) {
     if (keys.right) moveX += 1;
 
     const hasMoveInput = moveX !== 0 || moveZ !== 0;
+    const dashPressedThisFrame = keys.dash && !dashPressedRef.current;
+    dashPressedRef.current = keys.dash;
 
     if (hasMoveInput) {
       const length = Math.sqrt(moveX * moveX + moveZ * moveZ);
       moveX /= length;
       moveZ /= length;
+      facingDirectionRef.current.set(moveX, 0, moveZ);
     }
 
     const velocity = velocityRef.current;
     const collisionNudge = collisionNudgeRef.current;
-    const targetVelocityX = moveX * PLAYER_MAX_SPEED;
-    const targetVelocityZ = moveZ * PLAYER_MAX_SPEED;
-    const velocityDeltaX = targetVelocityX - velocity.x;
-    const velocityDeltaZ = targetVelocityZ - velocity.z;
-    const velocityDeltaLength = Math.hypot(velocityDeltaX, velocityDeltaZ);
+    dashCooldownRef.current = Math.max(0, dashCooldownRef.current - delta);
 
-    if (velocityDeltaLength > 0) {
-      const acceleration = hasMoveInput ? PLAYER_ACCELERATION : PLAYER_DECELERATION;
-      const maxVelocityChange = acceleration * delta;
-      const appliedChange = Math.min(velocityDeltaLength, maxVelocityChange);
-      const changeRatio = appliedChange / velocityDeltaLength;
+    if (dashPressedThisFrame && dashTimerRef.current <= 0 && dashCooldownRef.current <= 0) {
+      if (hasMoveInput) {
+        dashDirectionRef.current.set(moveX, 0, moveZ);
+      } else {
+        dashDirectionRef.current.copy(facingDirectionRef.current);
+      }
 
-      velocity.x += velocityDeltaX * changeRatio;
-      velocity.z += velocityDeltaZ * changeRatio;
+      if (dashDirectionRef.current.lengthSq() === 0) {
+        dashDirectionRef.current.set(0, 0, 1);
+      }
+
+      dashDirectionRef.current.normalize();
+      dashTimerRef.current = PLAYER_DASH_DURATION;
+      dashCooldownRef.current = PLAYER_DASH_COOLDOWN;
+      collisionPulseRef.current = Math.max(collisionPulseRef.current, 0.35);
+    }
+
+    const isDashing = dashTimerRef.current > 0;
+
+    if (isDashing) {
+      velocity.x = dashDirectionRef.current.x * PLAYER_DASH_SPEED;
+      velocity.z = dashDirectionRef.current.z * PLAYER_DASH_SPEED;
+      facingDirectionRef.current.copy(dashDirectionRef.current);
+      dashTimerRef.current = Math.max(0, dashTimerRef.current - delta);
+    } else {
+      const targetVelocityX = moveX * PLAYER_MAX_SPEED;
+      const targetVelocityZ = moveZ * PLAYER_MAX_SPEED;
+      const velocityDeltaX = targetVelocityX - velocity.x;
+      const velocityDeltaZ = targetVelocityZ - velocity.z;
+      const velocityDeltaLength = Math.hypot(velocityDeltaX, velocityDeltaZ);
+
+      if (velocityDeltaLength > 0) {
+        const acceleration = hasMoveInput ? PLAYER_ACCELERATION : PLAYER_DECELERATION;
+        const maxVelocityChange = acceleration * delta;
+        const appliedChange = Math.min(velocityDeltaLength, maxVelocityChange);
+        const changeRatio = appliedChange / velocityDeltaLength;
+
+        velocity.x += velocityDeltaX * changeRatio;
+        velocity.z += velocityDeltaZ * changeRatio;
+      }
     }
 
     const isMoving = Math.hypot(velocity.x, velocity.z) > 0.01;
@@ -115,6 +162,7 @@ export default function Player({ playerPosition }: PlayerProps) {
     } else {
       collisionNudge.x = -Math.sign(velocity.x || moveX) * 0.12;
       collisionPulseRef.current = 1;
+      dashTimerRef.current = 0;
       velocity.x = 0;
     }
 
@@ -126,6 +174,7 @@ export default function Player({ playerPosition }: PlayerProps) {
     } else {
       collisionNudge.z = -Math.sign(velocity.z || moveZ) * 0.12;
       collisionPulseRef.current = 1;
+      dashTimerRef.current = 0;
       velocity.z = 0;
     }
 
@@ -143,13 +192,14 @@ export default function Player({ playerPosition }: PlayerProps) {
       const bobOffset = Math.sin(moveCycleRef.current) * 0.11;
       const squash = Math.sin(moveCycleRef.current) * 0.08;
       const impactLift = collisionPulse * 0.05;
-      const impactStretch = collisionPulse * 0.16;
+      const dashStretch = isDashing ? 0.22 : 0;
+      const impactStretch = collisionPulse * 0.16 + dashStretch;
 
       meshRef.current.position.x += (collisionNudge.x - meshRef.current.position.x) * 0.28;
-      meshRef.current.position.y += ((bobOffset + 0.04 + impactLift) - meshRef.current.position.y) * 0.22;
+      meshRef.current.position.y += ((bobOffset + 0.04 + impactLift + dashStretch * 0.08) - meshRef.current.position.y) * 0.22;
       meshRef.current.position.z += (collisionNudge.z - meshRef.current.position.z) * 0.28;
       meshRef.current.scale.x += ((1.06 + squash * 0.35 + impactStretch) - meshRef.current.scale.x) * 0.18;
-      meshRef.current.scale.y += ((0.9 - squash - impactStretch * 0.9) - meshRef.current.scale.y) * 0.18;
+      meshRef.current.scale.y += ((0.9 - squash - impactStretch * 1.1) - meshRef.current.scale.y) * 0.18;
       meshRef.current.scale.z += ((1.06 + squash * 0.35 + impactStretch) - meshRef.current.scale.z) * 0.18;
     } else {
       const idleFloat = Math.sin(elapsedTime * 2.4) * 0.035;
@@ -166,7 +216,10 @@ export default function Player({ playerPosition }: PlayerProps) {
     }
 
     if (materialRef.current) {
-      materialRef.current.color.copy(new Color("#ff7a00")).lerp(new Color("#ff4d00"), collisionPulse * 0.75);
+      const dashGlow = isDashing ? 0.45 : 0;
+      materialRef.current.color
+        .copy(new Color("#ff7a00"))
+        .lerp(new Color("#ff4d00"), Math.min(1, collisionPulse * 0.75 + dashGlow));
     }
 
     playerPosition.copy(groupRef.current.position);
