@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { Vector3 } from "three";
 import Coin from "./components/game/Coin";
 import Enemy from "./components/game/Enemy";
@@ -24,14 +24,21 @@ export default function App() {
     <>
       <HUD playerPosition={playerPosition} />
 
-      <Canvas shadows camera={{ position: [5, 6, 8], fov: 60 }} gl={{ antialias: true }}>
+      <Canvas
+        shadows="soft"
+        dpr={[1, 1.5]}
+        camera={{ position: [5, 6, 8], fov: 60 }}
+        gl={{ antialias: true, powerPreference: "high-performance" }}
+      >
         <color attach="background" args={["#87ceeb"]} />
 
         <Lights />
         <Ground />
         <SpawnDebugAreas />
         <PlayerPositionMarker playerPosition={playerPosition} />
-        <Player playerPosition={playerPosition} />
+        <Suspense fallback={null}>
+          <Player playerPosition={playerPosition} />
+        </Suspense>
         <FollowCamera target={playerPosition} />
 
         {ENEMY_CONFIG.enabled &&

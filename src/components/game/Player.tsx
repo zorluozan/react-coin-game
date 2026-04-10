@@ -1,7 +1,8 @@
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
-import type { Group, Mesh, MeshStandardMaterial } from "three";
-import { Color, Vector3 } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { Group, Object3D } from "three";
+import { Box3, Vector3 } from "three";
 import { MAP_LIMIT } from "../../config/mapConfig";
 import {
   PLAYER_ACCELERATION,
@@ -24,10 +25,48 @@ type PlayerProps = {
   playerPosition: Vector3;
 };
 
+const PLAYER_MODEL_PATH = "/models/player.glb";
+const MODEL_FIT_HEIGHT = PLAYER_SIZE[1] * 0.9;
+const MODEL_BASE_Y = -(PLAYER_SIZE[1] * 0.5);
+const MODEL_SCALE_BOOST = 2.0;
+const COLLECT_ANIMATION_DURATION = 0.38;
+const RUN_SWAY_AMOUNT = 0.14;
+const RUN_LEAN_AMOUNT = 0.16;
+const DASH_LEAN_AMOUNT = 0.3;
+const AIR_SPIN_SPEED = 2.4;
+const COLLECT_SPIN_SPEED = 10;
+const COLLECT_BOUNCE_BOOST = 0.42;
+const COLLECT_STRETCH_BOOST = 0.3;
+
+function PlayerModel() {
+  const { scene } = useGLTF(PLAYER_MODEL_PATH);
+  const playerScene = useMemo(() => scene.clone(), [scene]);
+
+  useLayoutEffect(() => {
+    const bounds = new Box3().setFromObject(playerScene);
+    const size = bounds.getSize(new Vector3());
+    const fitScale = size.y > 0 ? (MODEL_FIT_HEIGHT / size.y) * MODEL_SCALE_BOOST : MODEL_SCALE_BOOST;
+
+    playerScene.scale.setScalar(fitScale);
+
+    const scaledBounds = new Box3().setFromObject(playerScene);
+    const scaledCenter = scaledBounds.getCenter(new Vector3());
+    const minY = scaledBounds.min.y;
+
+    playerScene.position.set(-scaledCenter.x, MODEL_BASE_Y - minY, -scaledCenter.z);
+
+    playerScene.traverse((child) => {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    });
+  }, [playerScene]);
+
+  return <primitive object={playerScene} />;
+}
+
 export default function Player({ playerPosition }: PlayerProps) {
   const groupRef = useRef<Group>(null);
-  const meshRef = useRef<Mesh>(null);
-  const materialRef = useRef<MeshStandardMaterial>(null);
+  const visualRef = useRef<Object3D>(null);
   const moveCycleRef = useRef(0);
   const velocityRef = useRef(new Vector3());
   const verticalVelocityRef = useRef(0);
@@ -40,23 +79,26 @@ export default function Player({ playerPosition }: PlayerProps) {
   const isGroundedRef = useRef(true);
   const collisionNudgeRef = useRef(new Vector3());
   const collisionPulseRef = useRef(0);
+  const collectAnimationTimeRef = useRef(0);
   const keys = useKeyboard();
 
   const gameStatus = useGameStore((state) => state.gameStatus);
   const playerSpawn = useGameStore((state) => state.playerSpawn);
   const obstacles = useGameStore((state) => state.obstacles);
   const playerBounceToken = useGameStore((state) => state.playerBounceToken);
+  const playerCelebrateToken = useGameStore((state) => state.playerCelebrateToken);
   const lastProcessedBounceRef = useRef(playerBounceToken);
+  const lastProcessedCelebrateRef = useRef(playerCelebrateToken);
   const groundY = playerSpawn[1];
 
   useEffect(() => {
-    if (!groupRef.current || !meshRef.current) return;
+    if (!groupRef.current || !visualRef.current) return;
 
     groupRef.current.position.set(playerSpawn[0], playerSpawn[1], playerSpawn[2]);
     groupRef.current.rotation.set(0, 0, 0);
-    meshRef.current.position.set(0, 0, 0);
-    meshRef.current.rotation.set(0, 0, 0);
-    meshRef.current.scale.set(1, 1, 1);
+    visualRef.current.position.set(0, 0, 0);
+    visualRef.current.rotation.set(0, 0, 0);
+    visualRef.current.scale.set(1, 1, 1);
     facingDirectionRef.current.set(0, 0, 1);
     dashDirectionRef.current.set(0, 0, 1);
     dashTimerRef.current = 0;
@@ -67,12 +109,13 @@ export default function Player({ playerPosition }: PlayerProps) {
     verticalVelocityRef.current = 0;
     collisionNudgeRef.current.set(0, 0, 0);
     collisionPulseRef.current = 0;
+    collectAnimationTimeRef.current = 0;
     velocityRef.current.set(0, 0, 0);
     playerPosition.copy(groupRef.current.position);
   }, [playerSpawn, playerPosition]);
 
   useFrame((state, delta) => {
-    if (!groupRef.current || !meshRef.current) return;
+    if (!groupRef.current || !visualRef.current) return;
 
     if (gameStatus !== GameStatus.Playing) {
       velocityRef.current.set(0, 0, 0);
@@ -84,6 +127,7 @@ export default function Player({ playerPosition }: PlayerProps) {
       isGroundedRef.current = true;
       collisionNudgeRef.current.set(0, 0, 0);
       collisionPulseRef.current = 0;
+      collectAnimationTimeRef.current = 0;
       playerPosition.copy(groupRef.current.position);
       return;
     }
@@ -119,6 +163,12 @@ export default function Player({ playerPosition }: PlayerProps) {
       isGroundedRef.current = false;
       collisionPulseRef.current = Math.max(collisionPulseRef.current, 0.55);
       lastProcessedBounceRef.current = playerBounceToken;
+    }
+
+    if (playerCelebrateToken !== lastProcessedCelebrateRef.current) {
+      collectAnimationTimeRef.current = COLLECT_ANIMATION_DURATION;
+      collisionPulseRef.current = Math.max(collisionPulseRef.current, 0.4);
+      lastProcessedCelebrateRef.current = playerCelebrateToken;
     }
 
     if (jumpPressedThisFrame && isGroundedRef.current) {
@@ -227,30 +277,48 @@ export default function Player({ playerPosition }: PlayerProps) {
 
     if (isMoving) {
       const targetAngle = Math.atan2(velocity.x, velocity.z);
-      meshRef.current.rotation.y += (targetAngle - meshRef.current.rotation.y) * 0.15;
+      visualRef.current.rotation.y += (targetAngle - visualRef.current.rotation.y) * 0.15;
     }
 
     const elapsedTime = state.clock.getElapsedTime();
     collisionPulseRef.current = Math.max(0, collisionPulseRef.current - delta * 5.5);
     collisionNudge.lerp(new Vector3(0, 0, 0), Math.min(1, delta * 14));
     const collisionPulse = collisionPulseRef.current;
+    collectAnimationTimeRef.current = Math.max(0, collectAnimationTimeRef.current - delta);
+    const collectProgress =
+      COLLECT_ANIMATION_DURATION > 0 ? 1 - collectAnimationTimeRef.current / COLLECT_ANIMATION_DURATION : 1;
+    const collectStrength = collectAnimationTimeRef.current > 0 ? Math.sin(collectProgress * Math.PI) : 0;
+    const collectLift = collectStrength * COLLECT_BOUNCE_BOOST;
+    const collectStretch = collectStrength * COLLECT_STRETCH_BOOST;
+    const collectSpin = collectAnimationTimeRef.current > 0 ? delta * COLLECT_SPIN_SPEED : 0;
+    const airSpin = !isGroundedRef.current && !isDashing ? delta * AIR_SPIN_SPEED : 0;
+    const dashLean = isDashing ? -DASH_LEAN_AMOUNT : 0;
 
     if (isMoving) {
       const bobOffset = Math.sin(moveCycleRef.current) * 0.11;
       const squash = Math.sin(moveCycleRef.current) * 0.08;
+      const swayOffset = Math.sin(moveCycleRef.current * 0.5) * RUN_SWAY_AMOUNT;
+      const runLean = Math.sin(moveCycleRef.current) * RUN_LEAN_AMOUNT;
       const impactLift = collisionPulse * 0.05;
       const dashStretch = isDashing ? 0.22 : 0;
       const jumpLift = Math.max(0, groupRef.current.position.y - groundY) * 0.22;
       const airStretch = isGroundedRef.current ? 0 : 0.18;
       const impactStretch = collisionPulse * 0.16 + dashStretch;
 
-      meshRef.current.position.x += (collisionNudge.x - meshRef.current.position.x) * 0.28;
-      meshRef.current.position.y +=
-        ((bobOffset + 0.04 + impactLift + dashStretch * 0.08 + jumpLift) - meshRef.current.position.y) * 0.22;
-      meshRef.current.position.z += (collisionNudge.z - meshRef.current.position.z) * 0.28;
-      meshRef.current.scale.x += ((1.06 + squash * 0.35 + impactStretch + airStretch) - meshRef.current.scale.x) * 0.18;
-      meshRef.current.scale.y += ((0.9 - squash - impactStretch * 1.1 - airStretch * 0.8) - meshRef.current.scale.y) * 0.18;
-      meshRef.current.scale.z += ((1.06 + squash * 0.35 + impactStretch + airStretch) - meshRef.current.scale.z) * 0.18;
+      visualRef.current.position.x += (collisionNudge.x + swayOffset - visualRef.current.position.x) * 0.28;
+      visualRef.current.position.y +=
+        (bobOffset + 0.04 + impactLift + dashStretch * 0.08 + jumpLift + collectLift - visualRef.current.position.y) *
+        0.22;
+      visualRef.current.position.z += (collisionNudge.z - visualRef.current.position.z) * 0.28;
+      visualRef.current.scale.x +=
+        (1.06 + squash * 0.35 + impactStretch + airStretch + collectStretch - visualRef.current.scale.x) * 0.18;
+      visualRef.current.scale.y +=
+        (0.9 - squash - impactStretch * 1.1 - airStretch * 0.8 - collectStretch * 0.9 - visualRef.current.scale.y) *
+        0.18;
+      visualRef.current.scale.z +=
+        (1.06 + squash * 0.35 + impactStretch + airStretch + collectStretch - visualRef.current.scale.z) * 0.18;
+      visualRef.current.rotation.z += (runLean - visualRef.current.rotation.z) * 0.16;
+      visualRef.current.rotation.x += (dashLean - visualRef.current.rotation.x) * 0.18;
     } else {
       const idleFloat = Math.sin(elapsedTime * 2.4) * 0.035;
       const idleSquash = Math.sin(elapsedTime * 2.4) * 0.025;
@@ -259,30 +327,32 @@ export default function Player({ playerPosition }: PlayerProps) {
       const jumpLift = Math.max(0, groupRef.current.position.y - groundY) * 0.24;
       const airStretch = isGroundedRef.current ? 0 : 0.15;
 
-      meshRef.current.position.x += (collisionNudge.x - meshRef.current.position.x) * 0.22;
-      meshRef.current.position.y += ((idleFloat + impactLift + jumpLift) - meshRef.current.position.y) * 0.16;
-      meshRef.current.position.z += (collisionNudge.z - meshRef.current.position.z) * 0.22;
-      meshRef.current.scale.x += ((1 - idleSquash * 0.4 + impactStretch + airStretch) - meshRef.current.scale.x) * 0.14;
-      meshRef.current.scale.y += ((1 + idleSquash - impactStretch * 0.9 - airStretch * 0.85) - meshRef.current.scale.y) * 0.14;
-      meshRef.current.scale.z += ((1 - idleSquash * 0.4 + impactStretch + airStretch) - meshRef.current.scale.z) * 0.14;
+      visualRef.current.position.x += (collisionNudge.x - visualRef.current.position.x) * 0.22;
+      visualRef.current.position.y += (idleFloat + impactLift + jumpLift + collectLift - visualRef.current.position.y) * 0.16;
+      visualRef.current.position.z += (collisionNudge.z - visualRef.current.position.z) * 0.22;
+      visualRef.current.scale.x +=
+        (1 - idleSquash * 0.4 + impactStretch + airStretch + collectStretch - visualRef.current.scale.x) * 0.14;
+      visualRef.current.scale.y +=
+        (1 + idleSquash - impactStretch * 0.9 - airStretch * 0.85 - collectStretch * 0.9 - visualRef.current.scale.y) *
+        0.14;
+      visualRef.current.scale.z +=
+        (1 - idleSquash * 0.4 + impactStretch + airStretch + collectStretch - visualRef.current.scale.z) * 0.14;
+      visualRef.current.rotation.z += (0 - visualRef.current.rotation.z) * 0.12;
+      visualRef.current.rotation.x += (dashLean - visualRef.current.rotation.x) * 0.14;
     }
 
-    if (materialRef.current) {
-      const dashGlow = isDashing ? 0.45 : 0;
-      materialRef.current.color
-        .copy(new Color("#ff7a00"))
-        .lerp(new Color("#ff4d00"), Math.min(1, collisionPulse * 0.75 + dashGlow));
-    }
+    visualRef.current.rotation.y += collectSpin + airSpin;
 
     playerPosition.copy(groupRef.current.position);
   });
 
   return (
     <group ref={groupRef} position={playerSpawn}>
-      <mesh ref={meshRef} castShadow>
-        <boxGeometry args={PLAYER_SIZE} />
-        <meshStandardMaterial ref={materialRef} color="#ff7a00" />
-      </mesh>
+      <group ref={visualRef}>
+        <PlayerModel />
+      </group>
     </group>
   );
 }
+
+useGLTF.preload(PLAYER_MODEL_PATH);
