@@ -1,7 +1,8 @@
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
-import type { Group, Mesh, PointLight } from "three";
-import { Color, Vector3 } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Group, Mesh, Object3D, PointLight } from "three";
+import { Box3, Color, Vector3 } from "three";
 import { useGameStore } from "../../store/useGameStore";
 import { GameStatus } from "../../types/game";
 import { playCoinCollectSound } from "../../utils/playCoinCollectSound";
@@ -12,6 +13,11 @@ type CoinProps = {
   playerPosition: Vector3;
 };
 
+const COIN_MODEL_PATH = "/models/coin.glb";
+const COIN_MODEL_HEIGHT = 0.82;
+const COIN_MODEL_SCALE_BOOST = 1.05;
+const COIN_MODEL_Y_ROTATION = Math.PI / 2;
+const COIN_MODEL_DEPTH_SCALE = 0.72;
 const PARTICLE_COUNT = 10;
 const glowColor = new Color("#ffd76a");
 
@@ -37,9 +43,38 @@ function createParticleConfigs(id: number): ParticleConfig[] {
   });
 }
 
+function CoinModel() {
+  const { scene } = useGLTF(COIN_MODEL_PATH);
+  const coinScene = useMemo(() => scene.clone(), [scene]);
+
+  useLayoutEffect(() => {
+    const bounds = new Box3().setFromObject(coinScene);
+    const size = bounds.getSize(new Vector3());
+    const fitScale = size.y > 0 ? (COIN_MODEL_HEIGHT / size.y) * COIN_MODEL_SCALE_BOOST : COIN_MODEL_SCALE_BOOST;
+
+    coinScene.scale.setScalar(fitScale);
+    coinScene.updateMatrixWorld(true);
+
+    const scaledBounds = new Box3().setFromObject(coinScene);
+    const scaledCenter = scaledBounds.getCenter(new Vector3());
+
+    coinScene.position.set(-scaledCenter.x, -scaledCenter.y, -scaledCenter.z);
+    coinScene.rotation.y = COIN_MODEL_Y_ROTATION;
+    coinScene.scale.z *= COIN_MODEL_DEPTH_SCALE;
+    coinScene.updateMatrixWorld(true);
+
+    coinScene.traverse((child) => {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    });
+  }, [coinScene]);
+
+  return <primitive object={coinScene} />;
+}
+
 export default function Coin({ id, position, playerPosition }: CoinProps) {
   const groupRef = useRef<Group>(null);
-  const meshRef = useRef<Mesh>(null);
+  const visualRef = useRef<Object3D>(null);
   const glowRef = useRef<PointLight>(null);
   const particleRefs = useRef<Array<Mesh | null>>([]);
   const particleConfigsRef = useRef(createParticleConfigs(id));
@@ -67,10 +102,10 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
       groupRef.current.position.set(position[0], position[1], position[2]);
     }
 
-    if (meshRef.current) {
-      meshRef.current.scale.set(1, 1, 1);
-      meshRef.current.position.set(0, 0, 0);
-      meshRef.current.rotation.set(0, 0, 0);
+    if (visualRef.current) {
+      visualRef.current.scale.set(1, 1, 1);
+      visualRef.current.position.set(0, 0, 0);
+      visualRef.current.rotation.set(0, 0, 0);
     }
 
     if (glowRef.current) {
@@ -94,8 +129,8 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
       removeElapsedRef.current = 0;
       didPlaySoundRef.current = false;
 
-      if (meshRef.current) {
-        meshRef.current.scale.set(1, 1, 1);
+      if (visualRef.current) {
+        visualRef.current.scale.set(1, 1, 1);
       }
 
       if (glowRef.current) {
@@ -105,12 +140,11 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
   }, [isCollected]);
 
   useFrame((state, delta) => {
-    if (!groupRef.current || !meshRef.current || isHidden) return;
+    if (!groupRef.current || !visualRef.current || isHidden) return;
 
     const elapsedTime = state.clock.getElapsedTime();
 
     if (!isRemoving) {
-      meshRef.current.rotation.y += delta * 2;
       groupRef.current.position.y = baseY + Math.sin(elapsedTime * 2 + id) * 0.2;
 
       if (glowRef.current) {
@@ -132,10 +166,10 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
     const easedProgress = 1 - (1 - progress) * (1 - progress);
     const shrinkScale = Math.max(0.01, 1 - easedProgress * 0.96);
 
-    meshRef.current.scale.setScalar(shrinkScale);
+    visualRef.current.scale.setScalar(shrinkScale);
     groupRef.current.position.y = baseY + 0.08 + easedProgress * 0.7;
-    meshRef.current.rotation.y += delta * 9;
-    meshRef.current.rotation.z += delta * 3.5;
+    visualRef.current.rotation.y += delta * 9;
+    visualRef.current.rotation.z += delta * 3.5;
 
     if (glowRef.current) {
       glowRef.current.intensity = Math.max(0, 1.6 - progress * 1.6);
@@ -183,16 +217,11 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
         </mesh>
       ))}
 
-      <mesh ref={meshRef} castShadow>
-        <cylinderGeometry args={[0.35, 0.35, 0.15, 24]} />
-        <meshStandardMaterial
-          color="#f4c542"
-          emissive="#ffcc33"
-          emissiveIntensity={isRemoving ? 1.5 : 0.9}
-          metalness={0.35}
-          roughness={0.25}
-        />
-      </mesh>
+      <group ref={visualRef}>
+        <CoinModel />
+      </group>
     </group>
   );
 }
+
+useGLTF.preload(COIN_MODEL_PATH);
