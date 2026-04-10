@@ -4,15 +4,122 @@ body,
   width: 100%;
   height: 100%;
   margin: 0;
+  overflow-x: hidden;
 }
 
 body {
   overflow: hidden;
   font-family: Arial, Helvetica, sans-serif;
+  touch-action: none;
 }
 
 canvas {
   display: block;
+}
+
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at top, rgba(255, 223, 132, 0.18), transparent 32%),
+    linear-gradient(180deg, rgba(3, 8, 18, 0.88), rgba(3, 8, 18, 0.98));
+  backdrop-filter: blur(10px);
+  transition:
+    opacity 180ms ease,
+    visibility 180ms ease;
+}
+
+.loading-screen--done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loading-screen__panel {
+  width: min(440px, calc(100vw - 32px));
+  padding: 28px 24px;
+  border-radius: 28px;
+  color: #f8fafc;
+  text-align: center;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    radial-gradient(circle at top, rgba(255, 211, 94, 0.18), transparent 34%),
+    linear-gradient(165deg, rgba(18, 25, 44, 0.96), rgba(8, 12, 22, 0.94));
+  box-shadow:
+    0 28px 70px rgba(2, 6, 23, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.loading-screen__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  margin-bottom: 14px;
+  color: #ffe7a8;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: rgba(255, 218, 121, 0.12);
+  border: 1px solid rgba(255, 223, 136, 0.24);
+}
+
+.loading-screen__panel h1 {
+  margin: 0 0 10px;
+  font-size: clamp(28px, 5vw, 38px);
+  line-height: 1.02;
+}
+
+.loading-screen__subtitle {
+  margin: 0 auto 20px;
+  max-width: 30ch;
+  color: rgba(226, 232, 240, 0.8);
+  line-height: 1.5;
+}
+
+.loading-screen__progress {
+  margin-bottom: 14px;
+}
+
+.loading-screen__progress-bar {
+  overflow: hidden;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.loading-screen__progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffe39a, #f59e0b);
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.35);
+  transition: width 140ms ease;
+}
+
+.loading-screen__progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  color: rgba(241, 245, 249, 0.9);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.loading-screen__item {
+  margin: 0;
+  color: rgba(191, 219, 254, 0.82);
+  font-size: 13px;
+  letter-spacing: 0.04em;
 }
 
 .hud {
@@ -127,6 +234,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 24px;
+  box-sizing: border-box;
   background:
     radial-gradient(circle at top, rgba(255, 236, 160, 0.24), transparent 32%),
     linear-gradient(180deg, rgba(7, 11, 24, 0.18), rgba(7, 11, 24, 0.72));
@@ -136,6 +244,9 @@ canvas {
 
 .win-panel {
   width: min(460px, calc(100vw - 32px));
+  max-height: min(720px, calc(100vh - 48px));
+  overflow: auto;
+  box-sizing: border-box;
   color: white;
   padding: 28px;
   border-radius: 28px;
@@ -149,10 +260,31 @@ canvas {
   text-align: center;
 }
 
+.win-panel::-webkit-scrollbar {
+  width: 8px;
+}
+
+.win-panel::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
 .win-panel--game-over {
   background:
     radial-gradient(circle at top, rgba(255, 125, 98, 0.14), transparent 38%),
     linear-gradient(160deg, rgba(44, 18, 18, 0.96), rgba(22, 8, 8, 0.92));
+}
+
+.win-panel--start {
+  background:
+    radial-gradient(circle at top, rgba(129, 224, 255, 0.2), transparent 36%),
+    linear-gradient(160deg, rgba(10, 34, 47, 0.96), rgba(5, 15, 24, 0.92));
+}
+
+.win-panel--pause {
+  background:
+    radial-gradient(circle at top, rgba(190, 242, 100, 0.18), transparent 38%),
+    linear-gradient(160deg, rgba(20, 36, 24, 0.96), rgba(8, 18, 12, 0.92));
 }
 
 .win-panel h2 {
@@ -189,6 +321,102 @@ canvas {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 24px;
+}
+
+.win-panel__actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.win-panel__actions button {
+  min-width: 160px;
+}
+
+.touch-controls {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 12;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 24px 20px 28px;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.touch-joystick {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.touch-joystick__ring,
+.touch-joystick__stick {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
+}
+
+.touch-joystick__ring {
+  width: 128px;
+  height: 128px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.22), rgba(11, 18, 32, 0.54));
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.touch-joystick__stick {
+  width: 62px;
+  height: 62px;
+  background: linear-gradient(160deg, rgba(255, 244, 209, 0.94), rgba(255, 193, 76, 0.88));
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.touch-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 88px));
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.touch-action {
+  min-height: 88px;
+  border: none;
+  border-radius: 28px;
+  color: #fff9e8;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  box-shadow:
+    0 18px 34px rgba(5, 10, 20, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.touch-action--jump {
+  background: linear-gradient(180deg, rgba(55, 190, 255, 0.92), rgba(11, 102, 214, 0.94));
+}
+
+.touch-action--dash {
+  background: linear-gradient(180deg, rgba(255, 178, 84, 0.96), rgba(210, 88, 24, 0.94));
+}
+
+.touch-action:active {
+  transform: translateY(1px) scale(0.98);
 }
 
 .win-stat {
@@ -231,11 +459,220 @@ canvas {
   }
 
   .win-panel {
-    padding: 24px 18px;
+    width: calc(100vw - 40px);
+    max-width: 420px;
+    max-height: min(calc(100dvh - 40px), 680px);
+    padding: 22px 16px 18px;
     border-radius: 24px;
+  }
+
+  .win-panel h2 {
+    font-size: clamp(26px, 8vw, 36px);
+  }
+
+  .win-panel__subtitle {
+    margin-bottom: 18px;
+    font-size: 14px;
   }
 
   .win-panel__stats {
     grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .loading-screen__panel {
+    width: calc(100vw - 28px);
+    padding: 22px 16px;
+    border-radius: 24px;
+  }
+
+  .loading-screen__subtitle {
+    margin-bottom: 16px;
+    font-size: 14px;
+  }
+
+  .win-stat {
+    padding: 12px 10px;
+  }
+
+  .win-stat strong {
+    font-size: 18px;
+  }
+
+  .win-panel__actions {
+    width: 100%;
+  }
+
+  .win-panel__actions button,
+  .win-panel button {
+    width: 100%;
+  }
+
+  .touch-controls {
+    padding: 18px 14px 20px;
+  }
+
+  .touch-joystick {
+    width: 110px;
+    height: 110px;
+  }
+
+  .touch-joystick__ring {
+    width: 110px;
+    height: 110px;
+  }
+
+  .touch-actions {
+    grid-template-columns: repeat(2, minmax(0, 76px));
+    gap: 10px;
+  }
+
+  .touch-action {
+    min-height: 76px;
+    border-radius: 24px;
+    font-size: 14px;
+  }
+}
+
+@media (max-height: 760px) {
+  .win-overlay {
+    align-items: start;
+    padding: 20px 16px;
+    overflow: auto;
+  }
+
+  .win-panel {
+    margin: auto 0;
+    max-height: calc(100dvh - 40px);
+    padding: 20px 16px 16px;
+  }
+
+  .win-panel__stats {
+    grid-template-columns: 1fr;
+    margin-bottom: 16px;
+  }
+
+  .win-panel__subtitle {
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .win-overlay {
+    padding: 18px 14px;
+  }
+
+  .win-panel {
+    width: calc(100vw - 28px);
+    max-width: 400px;
+    max-height: min(calc(100dvh - 36px), 680px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .hud {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 8px;
+  }
+
+  .hud-panel {
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 10px;
+  }
+
+  .hud-panel p {
+    font-size: 14px;
+  }
+
+  .hud-panel__records {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .hud-panel__records p {
+    font-size: 12px;
+  }
+
+  .hud-panel button,
+  .win-panel button {
+    padding: 9px 14px;
+    font-size: 13px;
+  }
+
+  .win-overlay {
+    padding: 12px;
+  }
+
+  .win-panel {
+    width: min(540px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 18px 16px 14px;
+    border-radius: 22px;
+  }
+
+  .win-panel h2 {
+    margin: 8px 0;
+    font-size: clamp(24px, 5vw, 32px);
+  }
+
+  .win-panel__subtitle {
+    margin-bottom: 14px;
+    max-width: 42ch;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .win-panel__stats {
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .win-stat {
+    padding: 10px 8px;
+    border-radius: 14px;
+  }
+
+  .win-stat span {
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+
+  .win-stat strong {
+    font-size: 16px;
+  }
+
+  .touch-controls {
+    padding: 12px 14px 12px;
+    align-items: end;
+  }
+
+  .touch-joystick {
+    width: 92px;
+    height: 92px;
+  }
+
+  .touch-joystick__ring {
+    width: 92px;
+    height: 92px;
+  }
+
+  .touch-joystick__stick {
+    width: 48px;
+    height: 48px;
+  }
+
+  .touch-actions {
+    grid-template-columns: repeat(2, minmax(0, 64px));
+    gap: 8px;
+  }
+
+  .touch-action {
+    min-height: 64px;
+    border-radius: 20px;
+    font-size: 12px;
   }
 }
