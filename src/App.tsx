@@ -24,7 +24,12 @@ export default function App() {
     <>
       <HUD playerPosition={playerPosition} />
 
-      <Canvas shadows camera={{ position: [5, 6, 8], fov: 60 }} gl={{ antialias: true }}>
+      <Canvas
+        shadows="soft"
+        dpr={[1, 1.5]}
+        camera={{ position: [5, 6, 8], fov: 60 }}
+        gl={{ antialias: true, powerPreference: "high-performance" }}
+      >
         <color attach="background" args={["#87ceeb"]} />
 
         <Lights />

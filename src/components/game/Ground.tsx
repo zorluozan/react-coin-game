@@ -12,14 +12,14 @@ function createGroundTexture() {
     return null;
   }
 
-  context.fillStyle = "#4a8c61";
+  context.fillStyle = "#549469";
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  context.fillStyle = "rgba(255, 255, 255, 0.04)";
+  context.fillStyle = "rgba(255, 255, 255, 0.055)";
   context.fillRect(0, 0, canvas.width, canvas.height / 2);
 
   for (let x = 0; x <= canvas.width; x += 32) {
-    context.strokeStyle = x % 64 === 0 ? "rgba(245, 255, 233, 0.24)" : "rgba(245, 255, 233, 0.12)";
+    context.strokeStyle = x % 64 === 0 ? "rgba(245, 255, 233, 0.27)" : "rgba(245, 255, 233, 0.14)";
     context.lineWidth = x % 64 === 0 ? 3 : 1;
     context.beginPath();
     context.moveTo(x, 0);
@@ -28,7 +28,7 @@ function createGroundTexture() {
   }
 
   for (let y = 0; y <= canvas.height; y += 32) {
-    context.strokeStyle = y % 64 === 0 ? "rgba(245, 255, 233, 0.24)" : "rgba(245, 255, 233, 0.12)";
+    context.strokeStyle = y % 64 === 0 ? "rgba(245, 255, 233, 0.27)" : "rgba(245, 255, 233, 0.14)";
     context.lineWidth = y % 64 === 0 ? 3 : 1;
     context.beginPath();
     context.moveTo(0, y);
