@@ -23,6 +23,7 @@ type GameState = {
   roundFinishedAt: number | null;
   gameOverReason: GameOverReason | null;
   playerBounceToken: number;
+  playerCelebrateToken: number;
   showColliders: boolean;
   showSpawnAreas: boolean;
   showPlayerPosition: boolean;
@@ -115,6 +116,7 @@ export const useGameStore = create<GameState>((set) => ({
   roundFinishedAt: null,
   gameOverReason: null,
   playerBounceToken: 0,
+  playerCelebrateToken: 0,
   showColliders: false,
   showSpawnAreas: false,
   showPlayerPosition: false,
@@ -151,6 +153,7 @@ export const useGameStore = create<GameState>((set) => ({
         roundFinishedAt: didWin ? Date.now() : state.roundFinishedAt,
         gameOverReason: didWin ? null : state.gameOverReason,
         playerBounceToken: state.playerBounceToken,
+        playerCelebrateToken: state.playerCelebrateToken + 1,
       };
     }),
 
@@ -188,6 +191,7 @@ export const useGameStore = create<GameState>((set) => ({
         roundFinishedAt: null,
         gameOverReason: null,
         playerBounceToken: state.playerBounceToken,
+        playerCelebrateToken: state.playerCelebrateToken,
       };
     });
   },
@@ -206,6 +210,7 @@ export const useGameStore = create<GameState>((set) => ({
       roundFinishedAt: null,
       gameOverReason: null,
       playerBounceToken: 0,
+      playerCelebrateToken: 0,
     }));
   },
 
@@ -222,6 +227,7 @@ export const useGameStore = create<GameState>((set) => ({
       roundFinishedAt: null,
       gameOverReason: null,
       playerBounceToken: state.playerBounceToken,
+      playerCelebrateToken: state.playerCelebrateToken,
     }));
   },
 

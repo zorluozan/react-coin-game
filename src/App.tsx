@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { Vector3 } from "three";
 import Coin from "./components/game/Coin";
 import Enemy from "./components/game/Enemy";
@@ -31,7 +31,9 @@ export default function App() {
         <Ground />
         <SpawnDebugAreas />
         <PlayerPositionMarker playerPosition={playerPosition} />
-        <Player playerPosition={playerPosition} />
+        <Suspense fallback={null}>
+          <Player playerPosition={playerPosition} />
+        </Suspense>
         <FollowCamera target={playerPosition} />
 
         {ENEMY_CONFIG.enabled &&
