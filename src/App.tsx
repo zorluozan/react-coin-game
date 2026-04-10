@@ -12,6 +12,7 @@ import Lights from "./components/game/Lights";
 import Obstacle from "./components/game/Obstacle";
 import Player from "./components/game/Player";
 import HUD from "./components/ui/HUD";
+import TouchControls from "./components/ui/TouchControls";
 import { useGameStore } from "./store/useGameStore";
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
   return (
     <>
       <HUD playerPosition={playerPosition} />
+      <TouchControls />
 
       <Canvas
         shadows="soft"

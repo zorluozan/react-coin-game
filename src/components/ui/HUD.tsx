@@ -37,7 +37,34 @@ export default function HUD({ playerPosition }: HUDProps) {
   const pausedAt = useGameStore((state) => state.pausedAt);
   const gameOverReason = useGameStore((state) => state.gameOverReason);
   const [now, setNow] = useState(() => Date.now());
+  const [showDebugPanel, setShowDebugPanel] = useState(() => {
+    if (typeof window === "undefined") {
+      return true;
+    }
+
+    return !window.matchMedia("(pointer: coarse)").matches && window.innerWidth > 900;
+  });
   const pauseKeyPressedRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const coarsePointerQuery = window.matchMedia("(pointer: coarse)");
+    const updateShowDebugPanel = () => {
+      setShowDebugPanel(!coarsePointerQuery.matches && window.innerWidth > 900);
+    };
+
+    updateShowDebugPanel();
+    coarsePointerQuery.addEventListener("change", updateShowDebugPanel);
+    window.addEventListener("resize", updateShowDebugPanel);
+
+    return () => {
+      coarsePointerQuery.removeEventListener("change", updateShowDebugPanel);
+      window.removeEventListener("resize", updateShowDebugPanel);
+    };
+  }, []);
 
   useEffect(() => {
     if (gameStatus === GameStatus.Start) {
@@ -142,7 +169,7 @@ export default function HUD({ playerPosition }: HUDProps) {
         </div>
       )}
 
-      <DebugPanel playerPosition={playerPosition} />
+      {showDebugPanel && <DebugPanel playerPosition={playerPosition} />}
 
       {gameStatus === GameStatus.Start && (
         <div className="win-overlay">

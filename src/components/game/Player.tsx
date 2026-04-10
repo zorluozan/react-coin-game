@@ -18,6 +18,7 @@ import {
 } from "../../config/playerConfig";
 import { useKeyboard } from "../../hooks/useKeyboard";
 import { useGameStore } from "../../store/useGameStore";
+import { useTouchControlsStore } from "../../store/useTouchControlsStore";
 import { GameStatus } from "../../types/game";
 import { isCollidingWithAnyObstacle } from "../../utils/collision";
 
@@ -81,6 +82,10 @@ export default function Player({ playerPosition }: PlayerProps) {
   const collisionPulseRef = useRef(0);
   const collectAnimationTimeRef = useRef(0);
   const keys = useKeyboard();
+  const touchMoveX = useTouchControlsStore((state) => state.moveX);
+  const touchMoveZ = useTouchControlsStore((state) => state.moveZ);
+  const touchDash = useTouchControlsStore((state) => state.dash);
+  const touchJump = useTouchControlsStore((state) => state.jump);
 
   const gameStatus = useGameStore((state) => state.gameStatus);
   const playerSpawn = useGameStore((state) => state.playerSpawn);
@@ -122,8 +127,8 @@ export default function Player({ playerPosition }: PlayerProps) {
       verticalVelocityRef.current = 0;
       dashTimerRef.current = 0;
       dashCooldownRef.current = 0;
-      dashPressedRef.current = keys.dash;
-      jumpPressedRef.current = keys.jump;
+      dashPressedRef.current = keys.dash || touchDash;
+      jumpPressedRef.current = keys.jump || touchJump;
       isGroundedRef.current = true;
       collisionNudgeRef.current.set(0, 0, 0);
       collisionPulseRef.current = 0;
@@ -132,8 +137,8 @@ export default function Player({ playerPosition }: PlayerProps) {
       return;
     }
 
-    let moveX = 0;
-    let moveZ = 0;
+    let moveX = touchMoveX;
+    let moveZ = touchMoveZ;
 
     if (keys.forward) moveZ -= 1;
     if (keys.backward) moveZ += 1;
@@ -141,10 +146,12 @@ export default function Player({ playerPosition }: PlayerProps) {
     if (keys.right) moveX += 1;
 
     const hasMoveInput = moveX !== 0 || moveZ !== 0;
-    const dashPressedThisFrame = keys.dash && !dashPressedRef.current;
-    const jumpPressedThisFrame = keys.jump && !jumpPressedRef.current;
-    dashPressedRef.current = keys.dash;
-    jumpPressedRef.current = keys.jump;
+    const dashPressed = keys.dash || touchDash;
+    const jumpPressed = keys.jump || touchJump;
+    const dashPressedThisFrame = dashPressed && !dashPressedRef.current;
+    const jumpPressedThisFrame = jumpPressed && !jumpPressedRef.current;
+    dashPressedRef.current = dashPressed;
+    jumpPressedRef.current = jumpPressed;
 
     if (hasMoveInput) {
       const length = Math.sqrt(moveX * moveX + moveZ * moveZ);
