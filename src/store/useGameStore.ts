@@ -21,6 +21,7 @@ type GameState = {
   gameRound: number;
   roundStartedAt: number;
   roundFinishedAt: number | null;
+  pausedAt: number | null;
   gameOverReason: GameOverReason | null;
   playerBounceToken: number;
   playerCelebrateToken: number;
@@ -34,6 +35,7 @@ type GameState = {
   resetGame: () => void;
   triggerPlayerBounce: () => void;
   startGame: () => void;
+  togglePause: () => void;
   toggleColliders: () => void;
   toggleSpawnAreas: () => void;
   togglePlayerPosition: () => void;
@@ -115,6 +117,7 @@ export const useGameStore = create<GameState>((set) => ({
   gameRound: 0,
   roundStartedAt: 0,
   roundFinishedAt: null,
+  pausedAt: null,
   gameOverReason: null,
   playerBounceToken: 0,
   playerCelebrateToken: 0,
@@ -167,6 +170,7 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         gameStatus: GameStatus.GameOver,
         roundFinishedAt: Date.now(),
+        pausedAt: null,
         gameOverReason: reason,
       };
     }),
@@ -183,9 +187,35 @@ export const useGameStore = create<GameState>((set) => ({
         gameStatus: GameStatus.Playing,
         roundStartedAt: now,
         roundFinishedAt: null,
+        pausedAt: null,
         gameOverReason: null,
         gameRound: state.gameRound + 1,
       };
+    });
+  },
+
+  togglePause: () => {
+    const now = Date.now();
+
+    set((state) => {
+      if (state.gameStatus === GameStatus.Playing) {
+        return {
+          gameStatus: GameStatus.Paused,
+          pausedAt: now,
+        };
+      }
+
+      if (state.gameStatus === GameStatus.Paused) {
+        const pausedDuration = state.pausedAt === null ? 0 : now - state.pausedAt;
+
+        return {
+          gameStatus: GameStatus.Playing,
+          roundStartedAt: state.roundStartedAt + pausedDuration,
+          pausedAt: null,
+        };
+      }
+
+      return state;
     });
   },
 
@@ -208,6 +238,7 @@ export const useGameStore = create<GameState>((set) => ({
         gameRound: state.gameRound + 1,
         roundStartedAt: now,
         roundFinishedAt: null,
+        pausedAt: null,
         gameOverReason: null,
         playerBounceToken: state.playerBounceToken,
         playerCelebrateToken: state.playerCelebrateToken,
@@ -227,6 +258,7 @@ export const useGameStore = create<GameState>((set) => ({
       gameRound: 0,
       roundStartedAt: now,
       roundFinishedAt: null,
+      pausedAt: null,
       gameOverReason: null,
       playerBounceToken: 0,
       playerCelebrateToken: 0,
@@ -244,6 +276,7 @@ export const useGameStore = create<GameState>((set) => ({
       gameRound: state.gameRound + 1,
       roundStartedAt: now,
       roundFinishedAt: null,
+      pausedAt: null,
       gameOverReason: null,
       playerBounceToken: state.playerBounceToken,
       playerCelebrateToken: state.playerCelebrateToken,

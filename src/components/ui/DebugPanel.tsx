@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Vector3 } from "three";
 import { useGameStore } from "../../store/useGameStore";
+import { GameStatus } from "../../types/game";
 
 type DebugPanelProps = {
   playerPosition: Vector3;
@@ -23,6 +24,7 @@ export default function DebugPanel({ playerPosition }: DebugPanelProps) {
   const gameStatus = useGameStore((state) => state.gameStatus);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
+  const pausedAt = useGameStore((state) => state.pausedAt);
   const showColliders = useGameStore((state) => state.showColliders);
   const showSpawnAreas = useGameStore((state) => state.showSpawnAreas);
   const showPlayerPosition = useGameStore((state) => state.showPlayerPosition);
@@ -32,6 +34,11 @@ export default function DebugPanel({ playerPosition }: DebugPanelProps) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (gameStatus === GameStatus.Paused) {
+      setNow(pausedAt ?? Date.now());
+      return;
+    }
+
     if (roundFinishedAt !== null) {
       setNow(roundFinishedAt);
       return;
@@ -44,7 +51,7 @@ export default function DebugPanel({ playerPosition }: DebugPanelProps) {
     }, 100);
 
     return () => window.clearInterval(intervalId);
-  }, [roundFinishedAt, roundStartedAt]);
+  }, [gameStatus, pausedAt, roundFinishedAt, roundStartedAt]);
 
   const elapsedMs = Math.max(0, (roundFinishedAt ?? now) - roundStartedAt);
   const formattedPosition = `${playerPosition.x.toFixed(2)}, ${playerPosition.y.toFixed(2)}, ${playerPosition.z.toFixed(2)}`;

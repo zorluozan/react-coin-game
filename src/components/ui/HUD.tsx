@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Vector3 } from "three";
 import { GameOverReason, GameStatus } from "../../types/game";
 import { useGameStore } from "../../store/useGameStore";
@@ -31,14 +31,22 @@ export default function HUD({ playerPosition }: HUDProps) {
   const nextLevel = useGameStore((state) => state.nextLevel);
   const restartProgress = useGameStore((state) => state.restartProgress);
   const startGame = useGameStore((state) => state.startGame);
+  const togglePause = useGameStore((state) => state.togglePause);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
+  const pausedAt = useGameStore((state) => state.pausedAt);
   const gameOverReason = useGameStore((state) => state.gameOverReason);
   const [now, setNow] = useState(() => Date.now());
+  const pauseKeyPressedRef = useRef(false);
 
   useEffect(() => {
     if (gameStatus === GameStatus.Start) {
       setNow(Date.now());
+      return;
+    }
+
+    if (gameStatus === GameStatus.Paused) {
+      setNow(pausedAt ?? Date.now());
       return;
     }
 
@@ -54,7 +62,7 @@ export default function HUD({ playerPosition }: HUDProps) {
     }, 100);
 
     return () => window.clearInterval(intervalId);
-  }, [gameStatus, roundFinishedAt, roundStartedAt]);
+  }, [gameStatus, pausedAt, roundFinishedAt, roundStartedAt]);
 
   useEffect(() => {
     if (gameStatus !== GameStatus.Playing) {
@@ -67,6 +75,39 @@ export default function HUD({ playerPosition }: HUDProps) {
       endGame(GameOverReason.TimeUp);
     }
   }, [endGame, gameStatus, roundDurationMs, roundStartedAt, now]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "Escape") {
+        return;
+      }
+
+      if (pauseKeyPressedRef.current) {
+        return;
+      }
+
+      pauseKeyPressedRef.current = true;
+
+      if (gameStatus === GameStatus.Playing || gameStatus === GameStatus.Paused) {
+        event.preventDefault();
+        togglePause();
+      }
+    };
+
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.code === "Escape") {
+        pauseKeyPressedRef.current = false;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+    };
+  }, [gameStatus, togglePause]);
 
   const elapsedMs = Math.max(0, (roundFinishedAt ?? now) - roundStartedAt);
   const formattedTime = formatElapsedTime(elapsedMs);
@@ -91,6 +132,7 @@ export default function HUD({ playerPosition }: HUDProps) {
           </p>
           <p>Sure: {formattedRemainingTime}</p>
 
+          <button onClick={togglePause}>{gameStatus === GameStatus.Paused ? "Devam Et" : "Duraklat"}</button>
           <button onClick={resetGame}>Sifirla</button>
 
           <div className="hud-panel__records">
@@ -162,6 +204,39 @@ export default function HUD({ playerPosition }: HUDProps) {
             </div>
 
             <button onClick={nextLevel}>Sonraki Level</button>
+          </div>
+        </div>
+      )}
+
+      {gameStatus === GameStatus.Paused && (
+        <div className="win-overlay">
+          <div className="win-panel win-panel--pause">
+            <div className="win-panel__badge">Paused</div>
+            <h2>Oyun Duraklatildi</h2>
+            <p className="win-panel__subtitle">Hazir oldugunda devam edebilirsin. Kisayol olarak `Esc` tusu da calisir.</p>
+
+            <div className="win-panel__stats">
+              <div className="win-stat">
+                <span>Level</span>
+                <strong>
+                  {level} / {maxLevel}
+                </strong>
+              </div>
+              <div className="win-stat">
+                <span>Skor</span>
+                <strong>
+                  {score} / {totalCoins}
+                </strong>
+              </div>
+              <div className="win-stat">
+                <span>Kalan Sure</span>
+                <strong>{formattedRemainingTime}</strong>
+              </div>
+            </div>
+
+            <div className="win-panel__actions">
+              <button onClick={togglePause}>Devam Et</button>
+            </div>
           </div>
         </div>
       )}
