@@ -33,6 +33,7 @@ type GameState = {
   restartProgress: () => void;
   resetGame: () => void;
   triggerPlayerBounce: () => void;
+  startGame: () => void;
   toggleColliders: () => void;
   toggleSpawnAreas: () => void;
   togglePlayerPosition: () => void;
@@ -110,9 +111,9 @@ export const useGameStore = create<GameState>((set) => ({
   ...loadBestStats(),
   collectedCoins: [],
   ...createLevelState(1),
-  gameStatus: GameStatus.Playing,
+  gameStatus: GameStatus.Start,
   gameRound: 0,
-  roundStartedAt: Date.now(),
+  roundStartedAt: 0,
   roundFinishedAt: null,
   gameOverReason: null,
   playerBounceToken: 0,
@@ -169,6 +170,24 @@ export const useGameStore = create<GameState>((set) => ({
         gameOverReason: reason,
       };
     }),
+
+  startGame: () => {
+    const now = Date.now();
+
+    set((state) => {
+      if (state.gameStatus !== GameStatus.Start) {
+        return state;
+      }
+
+      return {
+        gameStatus: GameStatus.Playing,
+        roundStartedAt: now,
+        roundFinishedAt: null,
+        gameOverReason: null,
+        gameRound: state.gameRound + 1,
+      };
+    });
+  },
 
   nextLevel: () => {
     const now = Date.now();

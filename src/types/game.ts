@@ -1,6 +1,7 @@
 export type CoinPosition = [number, number, number];
 
 export enum GameStatus {
+  Start = "start",
   Playing = "playing",
   Won = "won",
   GameOver = "gameOver",

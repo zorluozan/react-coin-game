@@ -30,12 +30,18 @@ export default function HUD({ playerPosition }: HUDProps) {
   const endGame = useGameStore((state) => state.endGame);
   const nextLevel = useGameStore((state) => state.nextLevel);
   const restartProgress = useGameStore((state) => state.restartProgress);
+  const startGame = useGameStore((state) => state.startGame);
   const roundStartedAt = useGameStore((state) => state.roundStartedAt);
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
   const gameOverReason = useGameStore((state) => state.gameOverReason);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (gameStatus === GameStatus.Start) {
+      setNow(Date.now());
+      return;
+    }
+
     if (roundFinishedAt !== null) {
       setNow(roundFinishedAt);
       return;
@@ -48,7 +54,7 @@ export default function HUD({ playerPosition }: HUDProps) {
     }, 100);
 
     return () => window.clearInterval(intervalId);
-  }, [roundFinishedAt, roundStartedAt]);
+  }, [gameStatus, roundFinishedAt, roundStartedAt]);
 
   useEffect(() => {
     if (gameStatus !== GameStatus.Playing) {
@@ -75,24 +81,57 @@ export default function HUD({ playerPosition }: HUDProps) {
 
   return (
     <div className="hud">
-      <div className="hud-panel">
-        <p>
-          Level: {level} / {maxLevel}
-        </p>
-        <p>
-          Skor: {score} / {totalCoins}
-        </p>
-        <p>Sure: {formattedRemainingTime}</p>
+      {gameStatus !== GameStatus.Start && (
+        <div className="hud-panel">
+          <p>
+            Level: {level} / {maxLevel}
+          </p>
+          <p>
+            Skor: {score} / {totalCoins}
+          </p>
+          <p>Sure: {formattedRemainingTime}</p>
 
-        <button onClick={resetGame}>Sifirla</button>
+          <button onClick={resetGame}>Sifirla</button>
 
-        <div className="hud-panel__records">
-          <p>Best Score: {bestScore}</p>
-          <p>Best Time: {formattedBestTime}</p>
+          <div className="hud-panel__records">
+            <p>Best Score: {bestScore}</p>
+            <p>Best Time: {formattedBestTime}</p>
+          </div>
         </div>
-      </div>
+      )}
 
       <DebugPanel playerPosition={playerPosition} />
+
+      {gameStatus === GameStatus.Start && (
+        <div className="win-overlay">
+          <div className="win-panel win-panel--start">
+            <div className="win-panel__badge">Coin Run</div>
+            <h2>Hazir misin?</h2>
+            <p className="win-panel__subtitle">
+              Tum coinleri sure bitmeden topla, engellerden ve devriye dusmanlardan kacin.
+            </p>
+
+            <div className="win-panel__stats">
+              <div className="win-stat">
+                <span>Hedef</span>
+                <strong>{totalCoins} Coin</strong>
+              </div>
+              <div className="win-stat">
+                <span>Sure</span>
+                <strong>{formattedRemainingTime}</strong>
+              </div>
+              <div className="win-stat">
+                <span>Best Score</span>
+                <strong>{bestScore}</strong>
+              </div>
+            </div>
+
+            <div className="win-panel__actions">
+              <button onClick={startGame}>Basla</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {gameStatus === GameStatus.Won && (
         <div className="win-overlay">
