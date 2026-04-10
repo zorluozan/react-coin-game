@@ -1,3 +1,4 @@
+import { Preload } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useMemo } from "react";
 import { Vector3 } from "three";
@@ -12,6 +13,7 @@ import Lights from "./components/game/Lights";
 import Obstacle from "./components/game/Obstacle";
 import Player from "./components/game/Player";
 import HUD from "./components/ui/HUD";
+import LoadingScreen from "./components/ui/LoadingScreen";
 import TouchControls from "./components/ui/TouchControls";
 import { useGameStore } from "./store/useGameStore";
 
@@ -23,6 +25,7 @@ export default function App() {
 
   return (
     <>
+      <LoadingScreen />
       <HUD playerPosition={playerPosition} />
       <TouchControls />
 
@@ -34,27 +37,28 @@ export default function App() {
       >
         <color attach="background" args={["#87ceeb"]} />
 
-        <Lights />
-        <Ground />
-        <SpawnDebugAreas />
-        <PlayerPositionMarker playerPosition={playerPosition} />
         <Suspense fallback={null}>
+          <Lights />
+          <Ground />
+          <SpawnDebugAreas />
+          <PlayerPositionMarker playerPosition={playerPosition} />
           <Player playerPosition={playerPosition} />
-        </Suspense>
-        <FollowCamera target={playerPosition} />
+          <FollowCamera target={playerPosition} />
 
-        {ENEMY_CONFIG.enabled &&
-          ENEMY_CONFIG.routes.map((patrolRoute) => (
-            <Enemy key={`${gameRound}-${patrolRoute.id}`} patrolRoute={patrolRoute} playerPosition={playerPosition} />
+          {ENEMY_CONFIG.enabled &&
+            ENEMY_CONFIG.routes.map((patrolRoute) => (
+              <Enemy key={`${gameRound}-${patrolRoute.id}`} patrolRoute={patrolRoute} playerPosition={playerPosition} />
+            ))}
+
+          {coins.map((position, index) => (
+            <Coin key={`${gameRound}-${index}`} id={index} position={position} playerPosition={playerPosition} />
           ))}
 
-        {coins.map((position, index) => (
-          <Coin key={`${gameRound}-${index}`} id={index} position={position} playerPosition={playerPosition} />
-        ))}
-
-        {obstacles.map((obstacle) => (
-          <Obstacle key={obstacle.id} obstacle={obstacle} />
-        ))}
+          {obstacles.map((obstacle) => (
+            <Obstacle key={obstacle.id} obstacle={obstacle} />
+          ))}
+          <Preload all />
+        </Suspense>
       </Canvas>
     </>
   );
