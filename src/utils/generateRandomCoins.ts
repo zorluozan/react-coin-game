@@ -1,6 +1,6 @@
 import { MAP_LIMIT } from "../config/mapConfig";
 import type { CoinPosition, Obstacle } from "../types/game";
-import { getBoxBounds, isCollidingWithAnyObstacle } from "./collision";
+import { getPaddedSize, isCollidingWithAnyObstacle, isWithinDistance, isWithinMapBounds } from "./collision";
 
 type GenerateRandomCoinsOptions = {
   count: number;
@@ -22,14 +22,7 @@ function randomBetween(min: number, max: number) {
 }
 
 function isFarEnough(newPos: CoinPosition, existing: CoinPosition[], minDistance: number) {
-  return existing.every(([x, y, z]) => {
-    const dx = x - newPos[0];
-    const dy = y - newPos[1];
-    const dz = z - newPos[2];
-
-    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    return distance >= minDistance;
-  });
+  return existing.every((position) => !isWithinDistance(position, newPos, minDistance));
 }
 
 function isInsideObstacleArea(
@@ -38,24 +31,9 @@ function isInsideObstacleArea(
   obstacles: Obstacle[],
   obstaclePadding: number,
 ) {
-  const paddedCoinSize: [number, number, number] = [
-    coinSize[0] + obstaclePadding,
-    coinSize[1],
-    coinSize[2] + obstaclePadding,
-  ];
+  const paddedCoinSize = getPaddedSize(coinSize, { x: obstaclePadding, z: obstaclePadding });
 
   return isCollidingWithAnyObstacle(coinPosition, paddedCoinSize, obstacles);
-}
-
-function isTooCloseToMapEdge(coinPosition: CoinPosition, coinSize: [number, number, number], edgePadding: number) {
-  const bounds = getBoxBounds(coinPosition, coinSize);
-
-  return (
-    bounds.minX < -MAP_LIMIT + edgePadding ||
-    bounds.maxX > MAP_LIMIT - edgePadding ||
-    bounds.minZ < -MAP_LIMIT + edgePadding ||
-    bounds.maxZ > MAP_LIMIT - edgePadding
-  );
 }
 
 export function generateRandomCoins({
@@ -81,14 +59,11 @@ export function generateRandomCoins({
 
     const x = Number(randomBetween(minX, maxX).toFixed(2));
     const z = Number(randomBetween(minZ, maxZ).toFixed(2));
+    const newCoin: CoinPosition = [x, y, z];
 
-    const distanceFromCenter = Math.sqrt(x * x + z * z);
-
-    if (distanceFromCenter < safeRadiusFromCenter) {
+    if (isWithinDistance(newCoin, [0, y, 0], safeRadiusFromCenter)) {
       continue;
     }
-
-    const newCoin: CoinPosition = [x, y, z];
 
     if (!isFarEnough(newCoin, coins, minDistanceBetweenCoins)) {
       continue;
@@ -98,7 +73,7 @@ export function generateRandomCoins({
       continue;
     }
 
-    if (isTooCloseToMapEdge(newCoin, coinSize, edgePadding)) {
+    if (!isWithinMapBounds(newCoin, coinSize, MAP_LIMIT, edgePadding)) {
       continue;
     }
 

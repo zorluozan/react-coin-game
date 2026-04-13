@@ -2,19 +2,14 @@ import type { PatrolRoute } from "../config/enemyConfig";
 import { MAP_LIMIT } from "../config/mapConfig";
 import { PLAYER_FALLBACK_SPAWNS, PLAYER_SIZE, PLAYER_SPAWN } from "../config/playerConfig";
 import type { Obstacle, PlayerSpawn } from "../types/game";
-import { isCollidingWithAnyObstacle } from "./collision";
+import { isCollidingWithAnyObstacle, isWithinDistance } from "./collision";
 
 const GRID_STEP = 1.5;
 const ENEMY_CLEARANCE = 2.4;
 
 function isFarEnoughFromEnemyRoutes(spawn: PlayerSpawn, patrolRoutes: PatrolRoute[]) {
   return patrolRoutes.every((route) =>
-    route.waypoints.every((waypoint) => {
-      const dx = waypoint.position[0] - spawn[0];
-      const dz = waypoint.position[2] - spawn[2];
-
-      return Math.sqrt(dx * dx + dz * dz) >= ENEMY_CLEARANCE;
-    }),
+    route.waypoints.every((waypoint) => !isWithinDistance(waypoint.position, spawn, ENEMY_CLEARANCE)),
   );
 }
 

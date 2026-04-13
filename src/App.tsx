@@ -6,7 +6,6 @@ import Coin from "./components/game/Coin";
 import Enemy from "./components/game/Enemy";
 import PlayerPositionMarker from "./components/debug/PlayerPositionMarker";
 import SpawnDebugAreas from "./components/debug/SpawnDebugAreas";
-import { ENEMY_CONFIG } from "./config/enemyConfig";
 import FollowCamera from "./components/game/FollowCamera";
 import Ground from "./components/game/Ground";
 import Lights from "./components/game/Lights";
@@ -15,13 +14,11 @@ import Player from "./components/game/Player";
 import HUD from "./components/ui/HUD";
 import LoadingScreen from "./components/ui/LoadingScreen";
 import TouchControls from "./components/ui/TouchControls";
-import { useGameStore } from "./store/useGameStore";
+import { useGameSceneState } from "./hooks/useGameSceneState";
 
 export default function App() {
   const playerPosition = useMemo(() => new Vector3(0, 0.5, 0), []);
-  const coins = useGameStore((state) => state.coins);
-  const obstacles = useGameStore((state) => state.obstacles);
-  const gameRound = useGameStore((state) => state.gameRound);
+  const { enemyPatrolRoutes, gameRound, obstacles, spawnedCoins } = useGameSceneState({ playerPosition });
 
   return (
     <>
@@ -45,13 +42,12 @@ export default function App() {
           <Player playerPosition={playerPosition} />
           <FollowCamera target={playerPosition} />
 
-          {ENEMY_CONFIG.enabled &&
-            ENEMY_CONFIG.routes.map((patrolRoute) => (
-              <Enemy key={`${gameRound}-${patrolRoute.id}`} patrolRoute={patrolRoute} playerPosition={playerPosition} />
-            ))}
+          {enemyPatrolRoutes.map((patrolRoute) => (
+            <Enemy key={`${gameRound}-${patrolRoute.id}`} patrolRoute={patrolRoute} playerPosition={playerPosition} />
+          ))}
 
-          {coins.map((position, index) => (
-            <Coin key={`${gameRound}-${index}`} id={index} position={position} playerPosition={playerPosition} />
+          {spawnedCoins.map((coin) => (
+            <Coin key={coin.key} id={coin.id} position={coin.position} playerPosition={coin.playerPosition} />
           ))}
 
           {obstacles.map((obstacle) => (

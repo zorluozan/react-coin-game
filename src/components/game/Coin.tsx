@@ -5,6 +5,7 @@ import type { Group, Mesh, Object3D, PointLight } from "three";
 import { Box3, Color, Vector3 } from "three";
 import { useGameStore } from "../../store/useGameStore";
 import { GameStatus } from "../../types/game";
+import { isWithinDistance } from "../../utils/collision";
 import { playCoinCollectSound } from "../../utils/playCoinCollectSound";
 
 type CoinProps = {
@@ -155,9 +156,7 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
         glowRef.current.intensity = 0.8 + Math.sin(elapsedTime * 5 + id) * 0.18;
       }
 
-      const distance = groupRef.current.position.distanceTo(playerPosition);
-
-      if (gameStatus === GameStatus.Playing && distance < 1.2) {
+      if (gameStatus === GameStatus.Playing && isWithinDistance(groupRef.current.position, playerPosition, 1.2)) {
         collectCoin(id);
       }
 

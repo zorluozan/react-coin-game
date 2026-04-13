@@ -6,7 +6,7 @@ import { ENEMY_CONFIG, ENEMY_SIZE, type PatrolRoute } from "../../config/enemyCo
 import { PLAYER_ENEMY_STOMP_CLEARANCE, PLAYER_SIZE } from "../../config/playerConfig";
 import { useGameStore } from "../../store/useGameStore";
 import { GameOverReason, GameStatus } from "../../types/game";
-import { boxesOverlap, getBoxBounds } from "../../utils/collision";
+import { areBoxesColliding, isBottomAboveBoxTop } from "../../utils/collision";
 
 type EnemyProps = {
   patrolRoute: PatrolRoute;
@@ -118,16 +118,17 @@ export default function Enemy({ patrolRoute, playerPosition }: EnemyProps) {
 
     currentEnemyPosition.copy(groupRef.current.position);
 
-    const enemyBounds = getBoxBounds(
-      [currentEnemyPosition.x, currentEnemyPosition.y, currentEnemyPosition.z],
-      ENEMY_SIZE,
+    const isOverlappingPlayer = areBoxesColliding(
+      { position: currentEnemyPosition, size: ENEMY_SIZE },
+      { position: playerPosition, size: PLAYER_SIZE },
     );
-    const playerBounds = getBoxBounds([playerPosition.x, playerPosition.y, playerPosition.z], PLAYER_SIZE);
-    const enemyTop = currentEnemyPosition.y + ENEMY_SIZE[1] / 2;
-    const playerBottom = playerPosition.y - PLAYER_SIZE[1] / 2;
-    const isJumpingOverEnemy = playerBottom >= enemyTop - PLAYER_ENEMY_STOMP_CLEARANCE;
-
-    const isOverlappingPlayer = boxesOverlap(enemyBounds, playerBounds);
+    const isJumpingOverEnemy = isBottomAboveBoxTop(
+      playerPosition,
+      PLAYER_SIZE,
+      currentEnemyPosition,
+      ENEMY_SIZE,
+      PLAYER_ENEMY_STOMP_CLEARANCE,
+    );
 
     if (isOverlappingPlayer && isJumpingOverEnemy && stompCooldownRef.current <= 0) {
       triggerPlayerBounce();
