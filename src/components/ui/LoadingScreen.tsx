@@ -29,9 +29,9 @@ export default function LoadingScreen() {
     <div className={`loading-screen${!active && progress >= 100 ? " loading-screen--done" : ""}`}>
       <div className="loading-screen__panel">
         <div className="loading-screen__badge">Loading</div>
-        <h1>Coin Run hazirlaniyor</h1>
+        <h1>Preparing Coin Run</h1>
         <p className="loading-screen__subtitle">
-          Model ve sahne asset&apos;leri yukleniyor. Yukleme tamamlaninca oyun otomatik olarak hazir olacak.
+          Loading models and scene assets. The game will be ready automatically when loading is complete.
         </p>
 
         <div className="loading-screen__progress">
@@ -39,7 +39,7 @@ export default function LoadingScreen() {
             <div className="loading-screen__progress-fill" style={{ width: `${normalizedProgress}%` }} />
           </div>
           <div className="loading-screen__progress-meta">
-            <span>%{normalizedProgress}</span>
+            <span>{normalizedProgress}%</span>
             <span>
               {loaded} / {total || 0}
             </span>

@@ -74,15 +74,15 @@ export default function DebugPanel({ playerPosition }: DebugPanelProps) {
       <div className="debug-panel__toggles">
         <label>
           <input type="checkbox" checked={showColliders} onChange={toggleColliders} />
-          Collider goster
+          Show colliders
         </label>
         <label>
           <input type="checkbox" checked={showSpawnAreas} onChange={toggleSpawnAreas} />
-          Spawn alanlarini goster
+          Show spawn areas
         </label>
         <label>
           <input type="checkbox" checked={showPlayerPosition} onChange={togglePlayerPosition} />
-          Player position goster
+          Show player position
         </label>
       </div>
     </div>

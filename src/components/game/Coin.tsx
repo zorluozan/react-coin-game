@@ -84,6 +84,7 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
   const isCollected = useGameStore((state) => state.collectedCoins.includes(id));
   const collectCoin = useGameStore((state) => state.collectCoin);
   const gameStatus = useGameStore((state) => state.gameStatus);
+  const coinCollectSoundEnabled = useGameStore((state) => state.coinCollectSoundEnabled);
 
   const [isRemoving, setIsRemoving] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
@@ -120,7 +121,10 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
       removeElapsedRef.current = 0;
 
       if (!didPlaySoundRef.current) {
-        playCoinCollectSound();
+        if (coinCollectSoundEnabled) {
+          playCoinCollectSound();
+        }
+
         didPlaySoundRef.current = true;
       }
     } else {
@@ -137,7 +141,7 @@ export default function Coin({ id, position, playerPosition }: CoinProps) {
         glowRef.current.intensity = 0.85;
       }
     }
-  }, [isCollected]);
+  }, [coinCollectSoundEnabled, isCollected]);
 
   useFrame((state, delta) => {
     if (!groupRef.current || !visualRef.current || isHidden) return;

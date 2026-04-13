@@ -10,8 +10,6 @@ type GameState = {
   level: number;
   maxLevel: number;
   score: number;
-  bestScore: number;
-  bestTimeMs: number | null;
   collectedCoins: number[];
   coins: CoinPosition[];
   obstacles: Obstacle[];
@@ -25,6 +23,8 @@ type GameState = {
   gameOverReason: GameOverReason | null;
   playerBounceToken: number;
   playerCelebrateToken: number;
+  showDebugPanel: boolean;
+  coinCollectSoundEnabled: boolean;
   showColliders: boolean;
   showSpawnAreas: boolean;
   showPlayerPosition: boolean;
@@ -36,6 +36,10 @@ type GameState = {
   triggerPlayerBounce: () => void;
   startGame: () => void;
   togglePause: () => void;
+  setShowDebugPanel: (showDebugPanel: boolean) => void;
+  toggleDebugPanel: () => void;
+  setCoinCollectSoundEnabled: (coinCollectSoundEnabled: boolean) => void;
+  toggleCoinCollectSound: () => void;
   toggleColliders: () => void;
   toggleSpawnAreas: () => void;
   togglePlayerPosition: () => void;
@@ -44,39 +48,6 @@ type GameState = {
 const MAX_LEVEL = 10;
 const LEVEL_COIN_COUNTS = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20] as const;
 const LEVEL_DURATIONS_MS = [42_000, 40_000, 38_000, 36_000, 34_000, 32_000, 30_000, 28_000, 26_000, 24_000] as const;
-const BEST_SCORE_STORAGE_KEY = "coin-game-best-score";
-const BEST_TIME_STORAGE_KEY = "coin-game-best-time-ms";
-
-function loadNumberFromStorage(key: string) {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const rawValue = window.localStorage.getItem(key);
-
-  if (rawValue === null) {
-    return null;
-  }
-
-  const parsedValue = Number(rawValue);
-
-  return Number.isFinite(parsedValue) ? parsedValue : null;
-}
-
-function saveNumberToStorage(key: string, value: number) {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(key, value.toString());
-}
-
-function loadBestStats() {
-  return {
-    bestScore: loadNumberFromStorage(BEST_SCORE_STORAGE_KEY) ?? 0,
-    bestTimeMs: loadNumberFromStorage(BEST_TIME_STORAGE_KEY),
-  };
-}
 
 function getCoinCountForLevel(level: number) {
   const normalizedLevel = Math.max(1, Math.min(level, MAX_LEVEL));
@@ -110,7 +81,6 @@ export const useGameStore = create<GameState>((set) => ({
   level: 1,
   maxLevel: MAX_LEVEL,
   score: 0,
-  ...loadBestStats(),
   collectedCoins: [],
   ...createLevelState(1),
   gameStatus: GameStatus.Start,
@@ -121,6 +91,8 @@ export const useGameStore = create<GameState>((set) => ({
   gameOverReason: null,
   playerBounceToken: 0,
   playerCelebrateToken: 0,
+  showDebugPanel: false,
+  coinCollectSoundEnabled: true,
   showColliders: false,
   showSpawnAreas: false,
   showPlayerPosition: false,
@@ -135,23 +107,9 @@ export const useGameStore = create<GameState>((set) => ({
       const nextScore = state.score + 1;
       const didWin = nextCollectedCoins.length === state.coins.length;
       const didCompleteGame = didWin && state.level >= state.maxLevel;
-      const bestScore = Math.max(state.bestScore, nextScore);
-      const elapsedMs = Date.now() - state.roundStartedAt;
-      const bestTimeMs =
-        didWin && (state.bestTimeMs === null || elapsedMs < state.bestTimeMs) ? elapsedMs : state.bestTimeMs;
-
-      if (bestScore !== state.bestScore) {
-        saveNumberToStorage(BEST_SCORE_STORAGE_KEY, bestScore);
-      }
-
-      if (bestTimeMs !== null && bestTimeMs !== state.bestTimeMs) {
-        saveNumberToStorage(BEST_TIME_STORAGE_KEY, bestTimeMs);
-      }
 
       return {
         score: nextScore,
-        bestScore,
-        bestTimeMs,
         collectedCoins: nextCollectedCoins,
         gameStatus: didCompleteGame ? GameStatus.Completed : didWin ? GameStatus.Won : GameStatus.Playing,
         roundFinishedAt: didWin ? Date.now() : state.roundFinishedAt,
@@ -285,6 +243,11 @@ export const useGameStore = create<GameState>((set) => ({
 
   triggerPlayerBounce: () => set((state) => ({ playerBounceToken: state.playerBounceToken + 1 })),
 
+  setShowDebugPanel: (showDebugPanel) => set({ showDebugPanel }),
+  toggleDebugPanel: () => set((state) => ({ showDebugPanel: !state.showDebugPanel })),
+  setCoinCollectSoundEnabled: (coinCollectSoundEnabled) => set({ coinCollectSoundEnabled }),
+  toggleCoinCollectSound: () =>
+    set((state) => ({ coinCollectSoundEnabled: !state.coinCollectSoundEnabled })),
   toggleColliders: () => set((state) => ({ showColliders: !state.showColliders })),
   toggleSpawnAreas: () => set((state) => ({ showSpawnAreas: !state.showSpawnAreas })),
   togglePlayerPosition: () => set((state) => ({ showPlayerPosition: !state.showPlayerPosition })),

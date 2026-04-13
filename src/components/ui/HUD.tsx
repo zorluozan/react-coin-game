@@ -21,8 +21,6 @@ export default function HUD({ playerPosition }: HUDProps) {
   const level = useGameStore((state) => state.level);
   const maxLevel = useGameStore((state) => state.maxLevel);
   const score = useGameStore((state) => state.score);
-  const bestScore = useGameStore((state) => state.bestScore);
-  const bestTimeMs = useGameStore((state) => state.bestTimeMs);
   const totalCoins = useGameStore((state) => state.coins.length);
   const gameStatus = useGameStore((state) => state.gameStatus);
   const roundDurationMs = useGameStore((state) => state.roundDurationMs);
@@ -36,35 +34,11 @@ export default function HUD({ playerPosition }: HUDProps) {
   const roundFinishedAt = useGameStore((state) => state.roundFinishedAt);
   const pausedAt = useGameStore((state) => state.pausedAt);
   const gameOverReason = useGameStore((state) => state.gameOverReason);
+  const showDebugPanel = useGameStore((state) => state.showDebugPanel);
+  const coinCollectSoundEnabled = useGameStore((state) => state.coinCollectSoundEnabled);
+  const toggleCoinCollectSound = useGameStore((state) => state.toggleCoinCollectSound);
   const [now, setNow] = useState(() => Date.now());
-  const [showDebugPanel, setShowDebugPanel] = useState(() => {
-    if (typeof window === "undefined") {
-      return true;
-    }
-
-    return !window.matchMedia("(pointer: coarse)").matches && window.innerWidth > 900;
-  });
   const pauseKeyPressedRef = useRef(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const coarsePointerQuery = window.matchMedia("(pointer: coarse)");
-    const updateShowDebugPanel = () => {
-      setShowDebugPanel(!coarsePointerQuery.matches && window.innerWidth > 900);
-    };
-
-    updateShowDebugPanel();
-    coarsePointerQuery.addEventListener("change", updateShowDebugPanel);
-    window.addEventListener("resize", updateShowDebugPanel);
-
-    return () => {
-      coarsePointerQuery.removeEventListener("change", updateShowDebugPanel);
-      window.removeEventListener("resize", updateShowDebugPanel);
-    };
-  }, []);
 
   useEffect(() => {
     if (gameStatus === GameStatus.Start) {
@@ -140,12 +114,11 @@ export default function HUD({ playerPosition }: HUDProps) {
   const formattedTime = formatElapsedTime(elapsedMs);
   const remainingMs = Math.max(0, roundDurationMs - elapsedMs);
   const formattedRemainingTime = formatElapsedTime(remainingMs);
-  const formattedBestTime = bestTimeMs === null ? "--:--.-" : formatElapsedTime(bestTimeMs);
   const gameOverBadge = gameOverReason === GameOverReason.TimeUp ? "Time Up" : "Collision";
   const gameOverSubtitle =
     gameOverReason === GameOverReason.TimeUp
-      ? "Sure bitti. Ayni leveli tekrar deneyebilirsin."
-      : "Bir engele ya da devriyeye temas ettin. Sure bitmeden run sona erdi.";
+      ? "Time is up. Try the same level again."
+      : "You hit an obstacle or a patrol enemy. The run ended before the timer ran out.";
 
   return (
     <div className="hud">
@@ -155,17 +128,12 @@ export default function HUD({ playerPosition }: HUDProps) {
             Level: {level} / {maxLevel}
           </p>
           <p>
-            Skor: {score} / {totalCoins}
+            Score: {score} / {totalCoins}
           </p>
-          <p>Sure: {formattedRemainingTime}</p>
+          <p>Time: {formattedRemainingTime}</p>
 
-          <button onClick={togglePause}>{gameStatus === GameStatus.Paused ? "Devam Et" : "Duraklat"}</button>
-          <button onClick={resetGame}>Sifirla</button>
-
-          <div className="hud-panel__records">
-            <p>Best Score: {bestScore}</p>
-            <p>Best Time: {formattedBestTime}</p>
-          </div>
+          <button onClick={togglePause}>{gameStatus === GameStatus.Paused ? "Resume" : "Pause"}</button>
+          <button onClick={resetGame}>Reset</button>
         </div>
       )}
 
@@ -175,28 +143,34 @@ export default function HUD({ playerPosition }: HUDProps) {
         <div className="win-overlay">
           <div className="win-panel win-panel--start">
             <div className="win-panel__badge">Coin Run</div>
-            <h2>Hazir misin?</h2>
+            <h2>Ready to Run?</h2>
             <p className="win-panel__subtitle">
-              Tum coinleri sure bitmeden topla, engellerden ve devriye dusmanlardan kacin.
+              Collect every coin before the timer runs out. Dodge obstacles and patrol enemies.
             </p>
 
-            <div className="win-panel__stats">
+            <div className="win-panel__stats win-panel__stats--compact">
               <div className="win-stat">
-                <span>Hedef</span>
+                <span>Goal</span>
                 <strong>{totalCoins} Coin</strong>
               </div>
               <div className="win-stat">
-                <span>Sure</span>
+                <span>Time</span>
                 <strong>{formattedRemainingTime}</strong>
-              </div>
-              <div className="win-stat">
-                <span>Best Score</span>
-                <strong>{bestScore}</strong>
               </div>
             </div>
 
+            <div className="win-panel__how-to">
+              <h3>How to Play</h3>
+              <ul>
+                <li>Move with WASD or the joystick.</li>
+                <li>Jump with Space or the Jump button.</li>
+                <li>Dash with Shift or the Dash button.</li>
+                <li>Press Esc to pause.</li>
+              </ul>
+            </div>
+
             <div className="win-panel__actions">
-              <button onClick={startGame}>Basla</button>
+              <button onClick={startGame}>Start</button>
             </div>
           </div>
         </div>
@@ -206,20 +180,20 @@ export default function HUD({ playerPosition }: HUDProps) {
         <div className="win-overlay">
           <div className="win-panel">
             <div className="win-panel__badge">Stage Clear</div>
-            <h2>Kazandin</h2>
+            <h2>You Won</h2>
             <p className="win-panel__subtitle">
-              Tum coinleri toplayip leveli temizledin. Sonraki level daha kisa sure ve daha dar rotalar sunar.
+              You collected every coin and cleared the level. The next level gives you less time and tighter routes.
             </p>
 
             <div className="win-panel__stats">
               <div className="win-stat">
-                <span>Toplanan</span>
+                <span>Collected</span>
                 <strong>
                   {score} / {totalCoins}
                 </strong>
               </div>
               <div className="win-stat">
-                <span>Sure</span>
+                <span>Time</span>
                 <strong>{formattedTime}</strong>
               </div>
               <div className="win-stat">
@@ -230,7 +204,7 @@ export default function HUD({ playerPosition }: HUDProps) {
               </div>
             </div>
 
-            <button onClick={nextLevel}>Sonraki Level</button>
+            <button onClick={nextLevel}>Next Level</button>
           </div>
         </div>
       )}
@@ -239,8 +213,8 @@ export default function HUD({ playerPosition }: HUDProps) {
         <div className="win-overlay">
           <div className="win-panel win-panel--pause">
             <div className="win-panel__badge">Paused</div>
-            <h2>Oyun Duraklatildi</h2>
-            <p className="win-panel__subtitle">Hazir oldugunda devam edebilirsin. Kisayol olarak `Esc` tusu da calisir.</p>
+            <h2>Game Paused</h2>
+            <p className="win-panel__subtitle">Resume when you are ready. Esc works as a shortcut too.</p>
 
             <div className="win-panel__stats">
               <div className="win-stat">
@@ -250,19 +224,27 @@ export default function HUD({ playerPosition }: HUDProps) {
                 </strong>
               </div>
               <div className="win-stat">
-                <span>Skor</span>
+                <span>Score</span>
                 <strong>
                   {score} / {totalCoins}
                 </strong>
               </div>
               <div className="win-stat">
-                <span>Kalan Sure</span>
+                <span>Time Left</span>
                 <strong>{formattedRemainingTime}</strong>
               </div>
             </div>
 
+            <div className="win-panel__settings">
+              <h3>Settings</h3>
+              <label className="win-panel__toggle">
+                <input type="checkbox" checked={coinCollectSoundEnabled} onChange={toggleCoinCollectSound} />
+                Coin collect sound
+              </label>
+            </div>
+
             <div className="win-panel__actions">
-              <button onClick={togglePause}>Devam Et</button>
+              <button onClick={togglePause}>Resume</button>
             </div>
           </div>
         </div>
@@ -272,29 +254,29 @@ export default function HUD({ playerPosition }: HUDProps) {
         <div className="win-overlay">
           <div className="win-panel">
             <div className="win-panel__badge">Run Complete</div>
-            <h2>Oyun Tamamlandi</h2>
-            <p className="win-panel__subtitle">10. leveli de temizledin. Tum bolumleri basariyla bitirdin.</p>
+            <h2>Game Complete</h2>
+            <p className="win-panel__subtitle">You cleared level 10 and finished every stage.</p>
 
             <div className="win-panel__stats">
               <div className="win-stat">
-                <span>Son Level</span>
+                <span>Final Level</span>
                 <strong>
                   {level} / {maxLevel}
                 </strong>
               </div>
               <div className="win-stat">
-                <span>Toplanan</span>
+                <span>Collected</span>
                 <strong>
                   {score} / {totalCoins}
                 </strong>
               </div>
               <div className="win-stat">
-                <span>Sure</span>
+                <span>Time</span>
                 <strong>{formattedTime}</strong>
               </div>
             </div>
 
-            <button onClick={restartProgress}>Bastan Oyna</button>
+            <button onClick={restartProgress}>Play Again</button>
           </div>
         </div>
       )}
@@ -308,13 +290,13 @@ export default function HUD({ playerPosition }: HUDProps) {
 
             <div className="win-panel__stats">
               <div className="win-stat">
-                <span>Toplanan</span>
+                <span>Collected</span>
                 <strong>
                   {score} / {totalCoins}
                 </strong>
               </div>
               <div className="win-stat">
-                <span>Gecen Sure</span>
+                <span>Elapsed Time</span>
                 <strong>{formattedTime}</strong>
               </div>
               <div className="win-stat">
@@ -325,7 +307,7 @@ export default function HUD({ playerPosition }: HUDProps) {
               </div>
             </div>
 
-            <button onClick={resetGame}>Tekrar Oyna</button>
+            <button onClick={resetGame}>Try Again</button>
           </div>
         </div>
       )}
